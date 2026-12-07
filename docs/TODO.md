@@ -20,7 +20,8 @@ Next task awaiting approval: S00, implement full SOLID.Jobs collection. Automate
 The target is full collection from each supported source, with offers saved in `data/offers.db`. Use the same collector with a limit for inspection. For each initial sample, agree on the live page and request caps and collect up to five offers. Inspect the saved files with the user and record which fields are present, missing, or ambiguous. Leave normalization and JobImport export for the later tasks.
 
 - [ ] S00 — SOLID.Jobs first. Traverse every available division and page of the public offers API. Use a bounded run for the first manual inspection. Inspect the IDs, descriptions, locations, and salary entries in the list records. Proposed first live check: up to five offers in one request.
-  - Implemented `collect` for a selected division, with filters, sequential pagination, deduplication, and optional offer and request caps. Typecheck and lint passed. Live verification is pending separate approval.
+  - Implemented `collect` for a selected division, with filters, sequential pagination, deduplication, and optional offer and request caps. Typecheck and lint passed.
+  - The approved one-request inspection returned five `IT` / `Developer` offers, saved locally in `data/offers.db`. Each had an HTML description and a primary salary object. `secondarySalary` was absent from all five. This sample did not exercise another page or division.
 - [ ] P01 — The Protocol second. Check for an authorized listing route. If available, use it to discover offers and save the permitted list and detail JSON for inspection. If listing access remains blocked, record the blocker and proceed to Just Join IT after review.
 - [ ] J00 — Just Join IT third. Discover offer links from a list page and save the list and detail JSON-LD locally. Inspect the original JobPosting fields, including descriptions and compensation.
 
@@ -33,6 +34,7 @@ The target is full collection from each supported source, with offers saved in `
 
 ## Normalize and verify each collector
 - [ ] S01 — SOLID DTO and normalizer (C01). Observed fields mapped, uncertainty preserved. Review: pending.
+  - Added the raw SOLID.Jobs offer and salary schemas and inferred DTOs. All five saved offers passed offline validation. Typecheck and lint passed.
 - [ ] S02 — SOLID list pagination and export (S01,F03). Export collected pages as a validated package with a quality report. Review: pending.
 - [ ] S03 — SOLID bounded live verification (S02, confirmed access and separate run approval). Actual raw/normalized sample pairs, report and user review. Review: pending.
 - [ ] P02 — Protocol DTO/normalizer and collection (P01,C01,F03). Traverse all pages on confirmed authorized endpoints. Review: pending.
