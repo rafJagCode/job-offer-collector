@@ -1,24 +1,28 @@
 # Job Offer Collector
 
-A standalone local TypeScript CLI for collecting real job listings, inspecting source data, and exporting a common versioned JSON contract. It is a feasibility and data preparation project, not a production synchronization service.
+A planned standalone TypeScript CLI for personal use. Its purpose is to collect real job offers locally, inspect their structure, and export validated, versioned JobImport JSON.
 
 ## Scope
-- SOLID.Jobs first; Just Join IT second; The Protocol conditional on authorized listing access.
+
+- SOLID.Jobs is the first implementation target. Just Join IT is second, subject to permitted automated access. The Protocol is optional.
 - Automatically discover pages and fetch details within an explicit limit; no manual per-offer work.
-- Preserve permitted raw responses locally, validate and normalize them, export one JobImport per source, report data gaps.
+- Keep permitted raw and normalized data locally, export one JobImport per source, and report data gaps. Keep real offers out of Git.
 - No database, UI, LLM, scoring, scheduling, persistent cache, checkpoint/resume engine, or deployment.
-- No Fluff Jobs is deferred.
+- No Fluff Jobs is out of scope.
 
 AI Job Matcher is a separate repository developed against synthetic mocks, not a runtime dependency on this collector. The collector supplies evidence about the contract and optionally real import files later.
 
 ## Development
-Read AGENTS.md, TODO.md and docs/. No implementation exists yet. Proposed commands (not implemented):
+
+Read [AGENTS.md](AGENTS.md) and [TODO.md](TODO.md). The root-level project documents cover [architecture](ARCHITECTURE.md), [collection behavior](COLLECTORS.md), the [V1 contract](DATA_MODEL.md), [source evidence and permissions](DATA_SOURCES.md), and [testing](TESTING.md).
+
+Proposed commands for the future CLI
 
 ```sh
-pnpm collect solidjobs --limit 20
-pnpm collect justjoinit --limit 20
+pnpm collect solidjobs --limit 5
+pnpm collect justjoinit --limit 5
 pnpm normalize solidjobs --run <run-id>
 pnpm test
 ```
 
-Start with task D01. All live requests require confirmed permitted access and explicit approval of the test scope. Keep real data outside Git.
+Each live run requires confirmed permitted access and separate user approval of its scope.

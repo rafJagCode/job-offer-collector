@@ -1,6 +1,17 @@
 # Source discovery
 
-Evidence below comes from user-run tests and previously supplied samples, not new live tests by the agent. Technical access does not establish permission for automated collection, storage or redistribution. Confirm terms/authorization before each live collector; stop if blocked. No Fluff Jobs deferred.
+The technical observations below come from prior user-run tests and supplied samples. They are sufficient to guide initial implementation. The repository records no terms or permission confirming automated collection or local retention for any source.
+
+## D01 access review
+
+| Source | Decision and outstanding permission |
+| --- | --- |
+| SOLID.Jobs | First implementation target. The API documentation and list sample below identify the intended route. Permission for automated API collection and local retention remains unconfirmed. |
+| Just Join IT | Second target, conditional on permission for automated list and detail page access. The successful page fetches below establish technical feasibility for the sampled pages. Local retention also remains unconfirmed. |
+| The Protocol | Optional and blocked for live collection. Listing access was denied and HTML details were challenged. An authorized listing route and permission to retain data remain unresolved. Other sources can proceed independently. |
+| No Fluff Jobs | Out of scope. |
+
+No live run is approved. Before each run, confirm permitted access and obtain separate user approval for the bounded scope described in [TESTING.md](TESTING.md).
 
 ## SOLID.Jobs — first source
 Official API documentation: https://solid.jobs/api-ofert-pracy

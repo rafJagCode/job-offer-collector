@@ -1,9 +1,12 @@
 # Implementation checklist
 
-Current next task: D01. All tasks pending; user approval required to mark complete. Each task is one reviewable change, not necessarily one file. Record evidence, commands/results and blockers below each task. Do not advance automatically.
+Current task: D01 awaits user acceptance. Each task is one reviewable change. Record evidence, commands/results and blockers below each task. Check off tasks only after user acceptance. Do not advance automatically.
 
 ## Discovery
-- [ ] D01 — Review source access/terms and approved test scope. Record evidence per source, unresolved permission and request limits. No code or live requests. Review: pending.
+- [ ] D01 — Review source access/terms and proposed live test scope. Review: ready.
+  - [Source evidence and permission status](DATA_SOURCES.md) records the implementation order and unresolved permissions. No live run is authorized.
+  - [Verification budgets](TESTING.md) and [collection behavior](COLLECTORS.md) cover the proposed 5- and 50-offer stages, per-run request caps, pacing, timeouts, stop rules, and local data handling.
+  - Offline checks passed: `git diff --check` and resolution of all 12 local Markdown links. D01 used only the existing documentation and supplied decisions.
 - [ ] D02 — Confirm V1 contract and implementation bounds (depends D01 review, not all sources authorized). Record approved limits, handling of ambiguous values and any changes. Review: pending.
 
 ## Foundation and contract
@@ -16,10 +19,10 @@ Current next task: D01. All tasks pending; user approval required to mark comple
 ## Sources
 - [ ] S01 — SOLID DTO and normalizer (C01). Observed fields mapped, uncertainty preserved, synthetic tests. Review: pending.
 - [ ] S02 — SOLID list pagination and export (S01,F03). Mocked end-to-end multiple pages, validated package and report. Review: pending.
-- [ ] S03 — SOLID bounded live verification (S02,D01 authorization). Actual raw/normalized sample pairs, report and user review. Review: pending.
+- [ ] S03 — SOLID bounded live verification (S02, confirmed access and separate run approval). Actual raw/normalized sample pairs, report and user review. Review: pending.
 - [ ] J01 — JJIT JSON-LD extraction and normalizer (C01). Synthetic list/detail fixtures, ambiguous compensation handling. Review: pending.
 - [ ] J02 — JJIT pagination/detail collection (J01,F03). Mocked end-to-end, dedup, termination and partial errors. Review: pending.
-- [ ] J03 — JJIT bounded live verification (J02,D01 authorization). Confirm pagination and real normalized samples. If permission unavailable mark blocked. Review: pending.
+- [ ] J03 — JJIT bounded live verification (J02, confirmed access and separate run approval). Confirm pagination and real normalized samples. If permission unavailable mark blocked. Review: pending.
 - [ ] P01 — Protocol authorized listing feasibility and direct detail shape (D01). No access-control bypass; document permission and actual response. If blocked defer P02/P03. Review: pending.
 - [ ] P02 — Protocol DTO/normalizer and collection (P01,C01,F03). Only confirmed authorized endpoints, mocked tests. Review: pending.
 - [ ] P03 — Protocol bounded live verification (P02). Report real samples and gaps. Review: pending.

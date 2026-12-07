@@ -23,7 +23,6 @@ src/core/{http,collection,storage,report}.ts
 contracts/v1/job-import.schema.json
 tests/fixtures/
 data/runs/<run-id>/<source>/{raw,normalized,export,report}/
-docs/
 ```
 
 Source collectors discover listing pages and detail references; SOLID can use complete list records directly. Normalizers are pure functions over validated source DTOs. Orchestrator handles limits, sequential requests, deduplication within a run, errors and export. Offline normalization reads a specified run without HTTP. Raw storage is local, permission-dependent and excludes headers, cookies, tokens and irrelevant page scripts. Retain only needed data; gitignore all data/. Use safe generated filenames, not unsanitized URLs or IDs. Write final export atomically via temporary file and rename. No cross-run synchronization or cache.
