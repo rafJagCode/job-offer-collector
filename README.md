@@ -4,7 +4,7 @@ A planned standalone TypeScript CLI for personal use. Its purpose is to collect 
 
 ## Scope
 
-- SOLID.Jobs is the first implementation target. Just Join IT is second, subject to permitted automated access. The Protocol is optional.
+- Inspect saved offer samples from SOLID.Jobs first, The Protocol second if an authorized listing route is available, and Just Join IT third.
 - Automatically discover pages and fetch details within an explicit limit; no manual per-offer work.
 - Keep permitted raw and normalized data locally, export one JobImport per source, and report data gaps. Keep real offers out of Git.
 - No database, UI, LLM, scoring, scheduling, persistent cache, checkpoint/resume engine, or deployment.

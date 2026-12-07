@@ -7,8 +7,8 @@ The technical observations below come from prior user-run tests and supplied sam
 | Source | Decision and access evidence |
 | --- | --- |
 | SOLID.Jobs | First implementation target. The API documentation and list sample below identify the intended route. |
-| Just Join IT | Second target. The sampled list and detail pages were accessible. |
 | The Protocol | Optional and blocked for live collection. Listing access was denied and HTML details were challenged. A usable authorized listing route remains unresolved. Other sources can proceed independently. |
+| Just Join IT | Third sampling target. The sampled list and detail pages were accessible. |
 | No Fluff Jobs | Out of scope. |
 
 No live run is approved. Before each run, confirm permitted access and obtain separate user approval for the bounded scope described in [TESTING.md](TESTING.md).
@@ -20,7 +20,7 @@ Observed response: jobs array (10), pageIndex 0, pageSize 10, totalCount 1319, t
 
 Mapping: jobOfferKey -> externalId; url -> sourceUrl; title, company, companyLogoUrl; category/subCategory -> categories; experienceLevel -> seniority; isRemote/isHybrid -> workModes (verify semantics); contractTime -> workSchedules; locations; salary entries from/to/currency/period/employmentType -> compensations; skills name/level (requirement unknown unless explicit); languages name/level; benefits; description -> plain text; validTo -> expiresAt; updatedAt -> sourceUpdatedAt. Confirm validFrom semantics before mapping publishedAt. Do not assume tax basis from contract alone. Sample conflicts: seniority and schedule in structured fields can differ from prose.
 
-## Just Join IT — second source
+## Just Join IT
 User fetch tests: list `https://justjoin.it/job-offers/all-locations` HTTP 200, ~1.61 MB; detail `https://justjoin.it/job-offer/softnet-senior-data-engineer-krakow-data` HTTP 200, ~730 KB; no challenge. `?page=1` and `?page=2` returned 50 distinct links each, zero overlap. End-of-list behavior and category filters remain unverified. Use Cheerio to parse JSON-LD, not regex or Next RSC internals. Handle multiple scripts, arrays and @graph when present; validate actual structures.
 
 List: CollectionPage.mainEntity ItemList.itemListElement[].url. Detail: JobPosting title, description HTML, datePosted, validThrough, employmentType, baseSalary, hiringOrganization, jobLocation, applicantLocationRequirements. Use canonical offer URL slug as provisional externalId; stable ID not confirmed. Company name/logo from hiringOrganization; location from PostalAddress. Preserve geographic restrictions in description when structured contract cannot represent them; flag gap. Salary baseSalary.value minValue/maxValue/unitText and currency; do not assign shared salary to multiple contracts. FULL_TIME maps schedule, CONTRACTOR does not establish B2B without evidence. Seniority/work mode/skills may only be in prose; leave structured arrays empty when unknown. No __NEXT_DATA__ in tested pages.
