@@ -1,6 +1,6 @@
 # Implementation checklist
 
-Next task awaiting approval: S00, save a small SOLID.Jobs sample for inspection. Work on one checklist item at a time. Record results or blockers under the item and wait for user review before advancing.
+Next task awaiting approval: S00, implement full SOLID.Jobs collection. Automated tests are deferred for now. Use typecheck and lint for code changes. Work on one checklist item at a time. Record results or blockers under the item and wait for user review before advancing.
 
 ## Discovery
 - [x] D01 — Review source access/terms and proposed live test scope. Accepted by user.
@@ -17,33 +17,33 @@ Next task awaiting approval: S00, save a small SOLID.Jobs sample for inspection.
 
 ## Fetch and inspect real offers
 
-Save permitted source data under `data/runs/<run-id>/<source>/raw/`, which Git ignores. For each initial sample, agree on the live page and request caps and collect up to five offers. Inspect the saved files with the user and record which fields are present, missing, or ambiguous. Leave normalization and JobImport export for the later tasks.
+The target is full collection from each supported source, with offers saved in `data/offers.db`. Use the same collector with a limit for inspection. For each initial sample, agree on the live page and request caps and collect up to five offers. Inspect the saved files with the user and record which fields are present, missing, or ambiguous. Leave normalization and JobImport export for the later tasks.
 
-- [ ] S00 — SOLID.Jobs first. Request one API list page with up to five offers and save the JSON locally. Inspect the IDs, descriptions, locations, and salary entries in the list records. Proposed budget: one request.
+- [ ] S00 — SOLID.Jobs first. Traverse every available division and page of the public offers API. Use a bounded run for the first manual inspection. Inspect the IDs, descriptions, locations, and salary entries in the list records. Proposed first live check: up to five offers in one request.
 - [ ] P01 — The Protocol second. Check for an authorized listing route. If available, use it to discover offers and save the permitted list and detail JSON for inspection. If listing access remains blocked, record the blocker and proceed to Just Join IT after review.
 - [ ] J00 — Just Join IT third. Discover offer links from a list page and save the list and detail JSON-LD locally. Inspect the original JobPosting fields, including descriptions and compensation.
 
 ## Contract and collection tools
 
-- [ ] C01 — Implement JobOffer Zod schema (F01). Invariants and synthetic unit cases pass. Review: pending.
-- [ ] C02 — Implement JobImport schema and generated versioned JSON Schema (C01). Cross-field checks, example and schema consistency tests. Review: pending.
-- [ ] F02 — Minimal CLI and local run storage (C02). Safe paths, bounded config, offline command skeleton, no network. Review: pending.
-- [ ] F03 — HTTP helper and collection loop (F02). Sequential pacing, limits, timeout, stop conditions, mocked tests. Review: pending.
+- [ ] C01 — Implement JobOffer Zod schema (F01). Review the schema against the documented invariants. Review: pending.
+- [ ] C02 — Implement JobImport schema and generated versioned JSON Schema (C01). Cross-field checks, example and schema consistency review. Review: pending.
+- [ ] F02 — Wire the CLI through `src/index.ts` and implement local SQLite storage in `src/storage/db/` and `src/storage/offers/`. Review: pending.
+- [ ] F03 — HTTP helper and collection loop (F02). Sequential pacing, limits, timeout, and stop conditions. Review: pending.
 
 ## Normalize and verify each collector
-- [ ] S01 — SOLID DTO and normalizer (C01). Observed fields mapped, uncertainty preserved, synthetic tests. Review: pending.
-- [ ] S02 — SOLID list pagination and export (S01,F03). Mocked end-to-end multiple pages, validated package and report. Review: pending.
+- [ ] S01 — SOLID DTO and normalizer (C01). Observed fields mapped, uncertainty preserved. Review: pending.
+- [ ] S02 — SOLID list pagination and export (S01,F03). Export collected pages as a validated package with a quality report. Review: pending.
 - [ ] S03 — SOLID bounded live verification (S02, confirmed access and separate run approval). Actual raw/normalized sample pairs, report and user review. Review: pending.
-- [ ] P02 — Protocol DTO/normalizer and collection (P01,C01,F03). Only confirmed authorized endpoints, mocked tests. Review: pending.
+- [ ] P02 — Protocol DTO/normalizer and collection (P01,C01,F03). Traverse all pages on confirmed authorized endpoints. Review: pending.
 - [ ] P03 — Protocol bounded live verification (P02). Report real samples and gaps. Review: pending.
-- [ ] J01 — JJIT JSON-LD extraction and normalizer (C01). Synthetic list/detail fixtures, ambiguous compensation handling. Review: pending.
-- [ ] J02 — JJIT pagination/detail collection (J01,F03). Mocked end-to-end, dedup, termination and partial errors. Review: pending.
+- [ ] J01 — JJIT JSON-LD extraction and normalizer (C01). Map list/detail data and preserve ambiguous compensation. Review: pending.
+- [ ] J02 — JJIT pagination/detail collection (J01,F03). Deduplication, verified termination and partial errors. Review: pending.
 - [ ] J03 — JJIT bounded live verification (J02, confirmed access and separate run approval). Confirm pagination and real normalized samples. If permission unavailable mark blocked. Review: pending.
 
 ## Handoff
 - [ ] H01 — Offline normalization and quality report (S02; other implemented sources). No HTTP, valid exports, failures visible. Review: pending.
 - [ ] H02 — Review actual data and contract gaps (S03,H01; J03/P03 if available). User approves any schema changes; no silent breaking changes. Review: pending.
 - [ ] H03 — Contract handoff (H02). Versioned JSON Schema, synthetic example, field coverage report, limitations and mock-design guidance for separate matcher repo. No 40-offer dataset here. Review: pending.
-- [ ] H04 — README and CI (H03). Actual commands, tests, permission limitations, reproducible offline workflow. Review: pending.
+- [ ] H04 — README and CI (H03). Actual commands, verification steps, permission limitations, reproducible offline workflow. Review: pending.
 
 Blocked sources do not prevent other independent tasks. At least one authorized real end-to-end source is needed to claim collector feasibility. No production service, cache, checkpoint/resume or AI work in this backlog.

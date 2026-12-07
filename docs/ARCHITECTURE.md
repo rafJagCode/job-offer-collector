@@ -1,30 +1,19 @@
 # Architecture
 
-Standalone local CLI, separate Git repository. Proposed stack: current supported Node.js LTS, pnpm, TypeScript strict, native fetch, Zod, Cheerio for HTML, Vitest, tsx, ESLint and Prettier. Use simple argument parsing initially; Commander only if justified. No Pino or concurrency library required initially: sequential requests and concise console reporting suffice. Pin versions at bootstrap with approval.
+The project is a standalone TypeScript CLI. The committed source tree is a scaffold. The following responsibilities describe the intended implementation.
 
-```mermaid
-flowchart TD
-  A[CLI and bounded source config] --> B[Source collector: list pages and details]
-  B --> C[Local raw run files]
-  C --> D[Source DTO validation and pure normalizer]
-  D --> E[JobOffer validation]
-  E --> F[JobImport JSON and quality report]
-  F -. optional future import .-> G[AI Job Matcher]
-  H[Synthetic mocks in matcher repo] --> G
-```
+| Path | Responsibility |
+| --- | --- |
+| `src/index.ts` | CLI entry point. Select a source and an optional offer limit. |
+| `src/collectors/{solidjobs,theprotocol,justjoin}/` | Discover pages and collect all offers, fetching details where needed. |
+| `src/scrapers/{theprotocol,justjoin}/` | Extract listing and detail data from permitted responses. SOLID.Jobs provides list records through its API. |
+| `src/schemas/{solidjobs,theprotocol,justjoin}/` | Validate external data with source-specific Zod schemas. |
+| `src/normalizers/{solidjobs,theprotocol,justjoin}/` | Map validated source records to the common offer shape while preserving unknown values. |
+| `src/schemas/unified/` | Validate normalized offers against the approved V1 contract. |
+| `src/storage/db/` | SQLite connection and migrations. |
+| `src/storage/offers/` | Repository for reading and writing offers. |
+| `data/offers.db` | Local SQLite storage. The placeholder is empty and Git ignores the data directory. |
 
-Suggested layout (create only when needed):
+Each layer has an `index.ts`. Source-specific types sit beside their implementations in `*.types.ts` files.
 
-```
-src/cli.ts
-src/contracts/{job-offer,job-import}.schema.ts
-src/collectors/{solidjobs,justjoinit,theprotocol}/
-src/core/{http,collection,storage,report}.ts
-contracts/v1/job-import.schema.json
-tests/fixtures/
-data/runs/<run-id>/<source>/{raw,normalized,export,report}/
-```
-
-Source collectors discover listing pages and detail references; SOLID can use complete list records directly. Normalizers are pure functions over validated source DTOs. Orchestrator handles limits, sequential requests, deduplication within a run, errors and export. Offline normalization reads a specified run without HTTP. Raw storage is local, permission-dependent and excludes headers, cookies, tokens and irrelevant page scripts. Retain only needed data; gitignore all data/. Use safe generated filenames, not unsanitized URLs or IDs. Write final export atomically via temporary file and rename. No cross-run synchronization or cache.
-
-Contract ownership: collector owns Zod definitions and generated JSON Schema. Export a versioned schema and synthetic example for the separate matcher repository. Matcher can copy the released schema and verify its own validator against shared examples. No third package or runtime coupling. JSON Schema cannot encode every Zod refinement; document and test cross-field invariants separately. Breaking changes require a new version and user approval.
+The planned flow is collection, source validation, normalization, unified validation, and local persistence. A later export produces a versioned JobImport package per source. SQLite table design and migrations are pending. Offer identity and the export format follow the [V1 data model](DATA_MODEL.md). AI Job Matcher remains a separate project.
