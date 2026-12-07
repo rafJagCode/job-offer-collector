@@ -1,6 +1,6 @@
 # Agent instructions
 
-- Read README.md, TODO.md and relevant docs before changing code. Inspect git status and preserve user changes.
+- Read README.md, docs/TODO.md and relevant docs before changing code. Inspect git status and preserve user changes.
 - Work on exactly one explicitly approved task. If none is specified, propose the next unblocked task and wait. Do not initialize the project during discovery.
 - Before implementation summarize objective, files, tests and unresolved decisions. Keep changes small and coherent. Do not install dependencies without approval.
 - Use English for code, CLI and documentation. TypeScript strict; no explicit any, unsafe casts or suppression. Parse external data as unknown with Zod; keep source DTOs separate from normalized contracts.

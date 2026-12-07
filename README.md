@@ -14,7 +14,7 @@ AI Job Matcher is a separate repository developed against synthetic mocks, not a
 
 ## Development
 
-Read [AGENTS.md](AGENTS.md) and [TODO.md](TODO.md). The root-level project documents cover [architecture](ARCHITECTURE.md), [collection behavior](COLLECTORS.md), the [V1 contract](DATA_MODEL.md), [source evidence and permissions](DATA_SOURCES.md), and [testing](TESTING.md).
+Read [AGENTS.md](AGENTS.md) and the [implementation checklist](docs/TODO.md). The project documents cover [architecture](docs/ARCHITECTURE.md), [collection behavior](docs/COLLECTORS.md), the [V1 contract](docs/DATA_MODEL.md), [source evidence and permissions](docs/DATA_SOURCES.md), and [testing](docs/TESTING.md).
 
 ### Verify the bootstrap
 
