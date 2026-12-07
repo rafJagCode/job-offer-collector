@@ -16,13 +16,23 @@ AI Job Matcher is a separate repository developed against synthetic mocks, not a
 
 Read [AGENTS.md](AGENTS.md) and [TODO.md](TODO.md). The root-level project documents cover [architecture](ARCHITECTURE.md), [collection behavior](COLLECTORS.md), the [V1 contract](DATA_MODEL.md), [source evidence and permissions](DATA_SOURCES.md), and [testing](TESTING.md).
 
-Proposed commands for the future CLI
+### Verify the bootstrap
+
+From the repository root, use Node.js 22.17 or later in the 22.x line and Corepack. Corepack selects the pnpm version pinned in `package.json`.
+
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm run typecheck
+corepack pnpm run lint
+corepack pnpm test
+```
+
+### Proposed commands for the future CLI
 
 ```sh
 pnpm collect solidjobs --limit 5
 pnpm collect justjoinit --limit 5
 pnpm normalize solidjobs --run <run-id>
-pnpm test
 ```
 
 Each live run requires confirmed permitted access and separate user approval of its scope.

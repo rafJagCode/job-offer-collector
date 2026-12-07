@@ -1,14 +1,14 @@
 # Source discovery
 
-The technical observations below come from prior user-run tests and supplied samples. They are sufficient to guide initial implementation. The repository records no terms or permission confirming automated collection or local retention for any source.
+The technical observations below come from prior user-run tests and supplied samples. The user instructs the project to assume permission to collect, retain locally, and use offers for personal verification. The repository contains no independent verification of provider terms.
 
 ## D01 access review
 
-| Source | Decision and outstanding permission |
+| Source | Decision and access evidence |
 | --- | --- |
-| SOLID.Jobs | First implementation target. The API documentation and list sample below identify the intended route. Permission for automated API collection and local retention remains unconfirmed. |
-| Just Join IT | Second target, conditional on permission for automated list and detail page access. The successful page fetches below establish technical feasibility for the sampled pages. Local retention also remains unconfirmed. |
-| The Protocol | Optional and blocked for live collection. Listing access was denied and HTML details were challenged. An authorized listing route and permission to retain data remain unresolved. Other sources can proceed independently. |
+| SOLID.Jobs | First implementation target. The API documentation and list sample below identify the intended route. |
+| Just Join IT | Second target. The sampled list and detail pages were accessible. |
+| The Protocol | Optional and blocked for live collection. Listing access was denied and HTML details were challenged. A usable authorized listing route remains unresolved. Other sources can proceed independently. |
 | No Fluff Jobs | Out of scope. |
 
 No live run is approved. Before each run, confirm permitted access and obtain separate user approval for the bounded scope described in [TESTING.md](TESTING.md).

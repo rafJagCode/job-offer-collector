@@ -1,16 +1,19 @@
 # Implementation checklist
 
-Current task: D01 awaits user acceptance. Each task is one reviewable change. Record evidence, commands/results and blockers below each task. Check off tasks only after user acceptance. Do not advance automatically.
+Next task awaiting approval: C01. Each task is one reviewable change. Record evidence, commands/results and blockers below each task. Check off tasks only after user acceptance. Do not advance automatically.
 
 ## Discovery
-- [ ] D01 — Review source access/terms and proposed live test scope. Review: ready.
-  - [Source evidence and permission status](DATA_SOURCES.md) records the implementation order and unresolved permissions. No live run is authorized.
+- [x] D01 — Review source access/terms and proposed live test scope. Accepted by user.
+  - [Source evidence and permission status](DATA_SOURCES.md) records the implementation order and the user's permission assumption for personal collection and use. Each live run still needs separate scope approval.
   - [Verification budgets](TESTING.md) and [collection behavior](COLLECTORS.md) cover the proposed 5- and 50-offer stages, per-run request caps, pacing, timeouts, stop rules, and local data handling.
   - Offline checks passed: `git diff --check` and resolution of all 12 local Markdown links. D01 used only the existing documentation and supplied decisions.
-- [ ] D02 — Confirm V1 contract and implementation bounds (depends D01 review, not all sources authorized). Record approved limits, handling of ambiguous values and any changes. Review: pending.
+- [x] D02 — Confirm V1 contract and implementation bounds. Accepted by user.
+  - Use the [V1 contract](DATA_MODEL.md) as written. Preserve unknown and ambiguous values, including unattributed salaries. The verification limits above apply per source. Numeric string, file, and array limits remain open for contract implementation.
 
 ## Foundation and contract
-- [ ] F01 — Bootstrap minimal Node/TS/pnpm project (D02). Approve versions/dependencies, strict config, gitignore data/, typecheck/lint/test scripts. Review: pending.
+- [x] F01 — Bootstrap minimal Node/TS/pnpm project (D02). Accepted by user.
+  - Verified on Node 22.17.0 with pnpm 10.34.9. Tool versions are pinned in `package.json` and `pnpm-lock.yaml`.
+  - `corepack pnpm run typecheck` and `corepack pnpm run lint` passed. `corepack pnpm test` passed one offline test covering Git exclusion of raw, normalized, and exported offers.
 - [ ] C01 — Implement JobOffer Zod schema (F01). Invariants and synthetic unit cases pass. Review: pending.
 - [ ] C02 — Implement JobImport schema and generated versioned JSON Schema (C01). Cross-field checks, example and schema consistency tests. Review: pending.
 - [ ] F02 — Minimal CLI and local run storage (C02). Safe paths, bounded config, offline command skeleton, no network. Review: pending.
