@@ -20,6 +20,7 @@ Next task awaiting approval: S00, implement full SOLID.Jobs collection. Automate
 The target is full collection from each supported source, with offers saved in `data/offers.db`. Use the same collector with a limit for inspection. For each initial sample, agree on the live page and request caps and collect up to five offers. Inspect the saved files with the user and record which fields are present, missing, or ambiguous. Leave normalization and JobImport export for the later tasks.
 
 - [ ] S00 — SOLID.Jobs first. Traverse every available division and page of the public offers API. Use a bounded run for the first manual inspection. Inspect the IDs, descriptions, locations, and salary entries in the list records. Proposed first live check: up to five offers in one request.
+  - Implemented `collect` for a selected division, with filters, sequential pagination, deduplication, and optional offer and request caps. Typecheck and lint passed. Live verification is pending separate approval.
 - [ ] P01 — The Protocol second. Check for an authorized listing route. If available, use it to discover offers and save the permitted list and detail JSON for inspection. If listing access remains blocked, record the blocker and proceed to Just Join IT after review.
 - [ ] J00 — Just Join IT third. Discover offer links from a list page and save the list and detail JSON-LD locally. Inspect the original JobPosting fields, including descriptions and compensation.
 
