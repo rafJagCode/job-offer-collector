@@ -12,12 +12,14 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 export class PlaywrightNavigationError extends Error {
   readonly code: PlaywrightNavigationErrorCode;
   readonly status: number | undefined;
+  readonly retryAfter: string | undefined;
 
-  constructor(code: PlaywrightNavigationErrorCode, message: string, status?: number) {
+  constructor(code: PlaywrightNavigationErrorCode, message: string, status?: number, retryAfter?: string) {
     super(message);
     this.name = "PlaywrightNavigationError";
     this.code = code;
     this.status = status;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -53,26 +55,41 @@ export async function blockPageResources(
 }
 
 async function navigate(page: Page, url: URL, options: PlaywrightNavigationOptions): Promise<void> {
-  const { timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal } = options;
+  signal?.throwIfAborted();
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) {
     throw new RangeError("Navigation timeout must be a positive safe integer.");
   }
   const deadline = performance.now() + timeoutMs;
 
   try {
-    const response = await page.goto(url.href, { waitUntil: "commit", timeout: timeoutMs });
+    let response;
+    try {
+      response = await page.goto(url.href, { waitUntil: "commit", timeout: timeoutMs });
+    } catch (error) {
+      if (error instanceof Error && /net::ERR_(?:CONNECTION_(?:RESET|CLOSED|ABORTED|TIMED_OUT)|TIMED_OUT|NETWORK_CHANGED)\b/.test(error.message)) {
+        throw new PlaywrightNavigationError("network-error", "Transient network error during navigation.");
+      }
+      if (error instanceof errors.TimeoutError) {
+        throw error;
+      }
+      const code = error instanceof Error ? /net::ERR_[A-Z_]+/.exec(error.message)?.[0] : undefined;
+      throw new PlaywrightNavigationError("navigation-error", `Browser navigation failed${code ? ` (${code})` : ""}.`);
+    }
     const status = response?.status();
     if (response?.headers()["cf-mitigated"] === "challenge") {
       throw new PlaywrightNavigationError("challenge", "The page requires an access challenge.", status);
     }
-    if (status === 401 || status === 403) {
+    if (status === 401 || status === 403 || status === 451) {
       throw new PlaywrightNavigationError("access-denied", `Access denied (HTTP ${status}).`, status);
     }
     if (status === 429) {
-      throw new PlaywrightNavigationError("rate-limited", "Request rate limited (HTTP 429).", status);
+      throw new PlaywrightNavigationError("rate-limited", "Request rate limited (HTTP 429).", status,
+        response?.headers()["retry-after"]);
     }
     if (status === undefined || status < 200 || status >= 300) {
-      throw new PlaywrightNavigationError("http-error", `Unexpected HTTP status: ${status ?? "none"}.`, status);
+      throw new PlaywrightNavigationError("http-error", `Unexpected HTTP status: ${status ?? "none"}.`, status,
+        response?.headers()["retry-after"]);
     }
     if (new URL(page.url()).origin !== url.origin) {
       throw new PlaywrightNavigationError("unexpected-origin", "Navigation left the requested origin.");
@@ -81,8 +98,15 @@ async function navigate(page: Page, url: URL, options: PlaywrightNavigationOptio
     await page.waitForLoadState("domcontentloaded", {
       timeout: Math.max(1, Math.ceil(deadline - performance.now())),
     });
-    if (/^just a moment[.!…]*$/i.test((await page.title()).trim())) {
-      throw new PlaywrightNavigationError("challenge", "The page requires an access challenge.", status);
+    const waitingTitle = /^just a moment[.!…]*$/i;
+    if (waitingTitle.test((await page.title()).trim())) {
+      await sleep(Math.max(0, Math.min(1_500, Math.floor(deadline - performance.now()))), undefined, { signal });
+      if (waitingTitle.test((await page.title()).trim())) {
+        throw new PlaywrightNavigationError("challenge", "The page requires an access challenge.", status);
+      }
+    }
+    if (new URL(page.url()).origin !== url.origin) {
+      throw new PlaywrightNavigationError("unexpected-origin", "Navigation left the requested origin.");
     }
   } catch (error) {
     if (error instanceof errors.TimeoutError) {
@@ -125,9 +149,9 @@ export async function fetchNextData(page: Page, url: URL, options: PlaywrightNav
 }
 
 /** Pace requests at a fixed interval. */
-export async function pauseBetweenRequests(milliseconds: number): Promise<void> {
+export async function pauseBetweenRequests(milliseconds: number, signal?: AbortSignal): Promise<void> {
   if (!Number.isInteger(milliseconds) || milliseconds < 0 || milliseconds > 2_147_483_647) {
     throw new RangeError("Request delay must be an integer from 0 to 2147483647 milliseconds.");
   }
-  await sleep(milliseconds);
+  await sleep(milliseconds, undefined, { signal });
 }

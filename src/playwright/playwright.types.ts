@@ -15,6 +15,8 @@ export interface PlaywrightSession {
 
 export interface PlaywrightNavigationOptions {
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
-export type PlaywrightNavigationErrorCode = "access-denied" | "challenge" | "http-error" | "missing-data" | "invalid-json" | "rate-limited" | "timeout" | "unexpected-origin";
+export type PlaywrightNavigationErrorCode = "access-denied" | "challenge" | "http-error" | "missing-data"
+  | "invalid-json" | "rate-limited" | "timeout" | "network-error" | "navigation-error" | "unexpected-origin";
