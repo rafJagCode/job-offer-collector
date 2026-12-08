@@ -8,3 +8,8 @@ export {
   normalize as normalizeSolidJobsOffer,
   normalizeMany as normalizeSolidJobsOffers,
 } from "./solidjobs/solidjobs.normalizer.ts";
+export { clean as cleanTheProtocolOffer } from "./theprotocol/theprotocol.cleaner.ts";
+export {
+  normalize as normalizeTheProtocolOffer,
+  normalizeMany as normalizeTheProtocolOffers,
+} from "./theprotocol/theprotocol.normalizer.ts";
