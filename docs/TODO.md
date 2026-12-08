@@ -27,6 +27,8 @@ The target is full collection from each supported source, with offers saved in `
   - Installed Playwright 1.65.1 with the frozen lockfile. Typecheck, lint, and a collector import check passed on Node 22.17.0. An in-memory SQLite inspection confirmed migration of an existing row, deactivation, and reactivation using synthetic records. A separately approved live run is pending.
   - The approved five-offer inspection blocked at the initial listing probe. The sandboxed attempt returned `ERR_NETWORK_ACCESS_DENIED`; with network permission, the one-request probe ended with `ERR_BLOCKED_BY_CLIENT`. No provider HTTP status or payload was captured, no detail requests were made, and no offers were saved.
 - [ ] J00 — Just Join IT third. Discover offer links from a list page and save the list and detail JSON-LD locally. Inspect the original JobPosting fields, including descriptions and compensation.
+  - Implemented the Playwright JSON-LD scraper, source schemas, paginated collector, and SQLite delta checks from the supplied examples. Missing or repeated listings stop discovery. Only an uncapped, unfiltered run that reaches an explicit empty listing and has no detail failures can mark offers inactive.
+  - Typecheck and lint passed on Node 22.17.0 using the installed binaries. Review: pending a separately approved bounded live run to verify provider payloads, pagination, and persistence.
 
 ## Contract and collection tools
 
