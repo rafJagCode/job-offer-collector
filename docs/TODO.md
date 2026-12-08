@@ -29,8 +29,9 @@ The target is full collection from each supported source, with offers saved in `
 
 - [ ] C01 — Implement JobOffer Zod schema (F01). Review the schema against the documented invariants. Review: pending.
 - [ ] C02 — Implement JobImport schema and generated versioned JSON Schema (C01). Cross-field checks, example and schema consistency review. Review: pending.
-- [ ] F02 — Wire the CLI through `src/index.ts` and implement local SQLite storage in `src/storage/db/` and `src/storage/offers/`. Review: pending.
+- [ ] F02 — Wire the CLI through `src/index.ts` and implement local SQLite storage in `src/storage/`. Review: pending.
   - Implemented the SQLite connection lifecycle. Typecheck and lint passed. Manual checks on Node 22.17.0 confirmed parent directory creation, WAL for a temporary database, foreign keys, the 5-second busy timeout, connection reuse, repeated close, reopening, and `:memory:` isolation.
+  - Version 1 creates one offers table per source. The repository applies migrations when created, saves batches with upserts, and deletes offers by source and ID. Typecheck and lint passed. Manual checks with synthetic in-memory data confirmed source isolation, updates, explicit deletion, failed-batch rollback, and preservation of an inspection sample row. CLI wiring is pending.
 - [ ] F03 — HTTP helper and collection loop (F02). Sequential pacing, limits, timeout, and stop conditions. Review: pending.
 
 ## Normalize and verify each collector
