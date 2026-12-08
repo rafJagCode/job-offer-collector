@@ -25,6 +25,7 @@ The target is full collection from each supported source, with offers saved in `
 - [ ] P01 — The Protocol second. Check for an authorized listing route. If available, use it to discover offers and save the permitted list and detail JSON for inspection. If listing access remains blocked, record the blocker and proceed to Just Join IT after review.
   - Added Playwright-based SSR extraction for accessible pages, listing pagination, and SQLite delta checking. The payload layout and offer schema still need confirmation from authorized listing and detail samples. Live verification is pending.
   - Installed Playwright 1.65.1 with the frozen lockfile. Typecheck, lint, and a collector import check passed on Node 22.17.0. An in-memory SQLite inspection confirmed migration of an existing row, deactivation, and reactivation using synthetic records. A separately approved live run is pending.
+  - The approved five-offer inspection blocked at the initial listing probe. The sandboxed attempt returned `ERR_NETWORK_ACCESS_DENIED`; with network permission, the one-request probe ended with `ERR_BLOCKED_BY_CLIENT`. No provider HTTP status or payload was captured, no detail requests were made, and no offers were saved.
 - [ ] J00 — Just Join IT third. Discover offer links from a list page and save the list and detail JSON-LD locally. Inspect the original JobPosting fields, including descriptions and compensation.
 
 ## Contract and collection tools
