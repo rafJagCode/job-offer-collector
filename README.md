@@ -39,6 +39,6 @@ pnpm collect --source=theprotocol --limit=10 --max-requests=11
 
 With no source flag, the CLI runs SOLID.Jobs, Just Join IT, and The Protocol in sequence. Use `--campaign` or `SOLIDJOBS_CAMPAIGN` to override the default SOLID.Jobs campaign identifier. Browser sources require Chrome.
 
-The Protocol reads listing and pagination data directly from `/praca` and uses the standalone detail route for each offer.
+The Protocol reads listing and pagination data directly from `/praca` and uses the standalone detail route for each offer. It reads salary ranges from the detail page’s contract data.
 
 Each live run requires confirmed permitted access and separate user approval of its scope. `--max-requests` caps attempts per source, including retries. For browser sources, it counts top-level navigation attempts. Offer and request caps disable deactivation. The CLI exits with status 1 when a source fails or returns partial results, 130 on SIGINT, and 143 on SIGTERM.

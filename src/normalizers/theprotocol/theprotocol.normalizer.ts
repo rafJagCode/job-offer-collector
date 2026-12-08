@@ -1,7 +1,10 @@
+import type { TheProtocolSalary } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
 import type {
   EmploymentType,
   ExperienceLevel,
+  SalaryPeriod,
   UnifiedOffer,
+  UnifiedSalary,
   UnifiedSkill,
   WorkMode,
 } from "../../schemas/unified/unified-offer.schema.types.ts";
@@ -31,6 +34,34 @@ const employmentTypesByName: readonly (readonly [RegExp, EmploymentType])[] = [
   [/specific|dzieło/i, "SPECIFIC_TASK"],
   [/intern|praktyk|staż/i, "INTERNSHIP"],
 ];
+
+const salaryPeriods = new Map<string, SalaryPeriod>([
+  ["hourly", "HOUR"],
+  ["daily", "DAY"],
+  ["monthly", "MONTH"],
+  ["yearly", "YEAR"],
+]);
+
+function normalizeSalary(salary: TheProtocolSalary | null, employmentType: EmploymentType): UnifiedSalary[] {
+  const min = salary?.from ?? null;
+  const max = salary?.to ?? null;
+  if (salary === null || (min === null && max === null)) {
+    return [];
+  }
+  const period = salaryPeriods.get(salary.timeUnit.longForm.toLowerCase());
+  if (!period) {
+    throw new Error("The Protocol schema drift at detail.offer.attributes.employment.typesOfContracts.salary.timeUnit: unsupported period.");
+  }
+  const kindCode = salary.kindCode?.toLowerCase();
+  return [{
+    min,
+    max,
+    period,
+    employmentType,
+    currency: salary.currencyCode.toLowerCase() === "zł" ? "PLN" : salary.currencyCode.toUpperCase(),
+    taxType: kindCode === "net (+ vat)" || kindCode === "net" ? "NET" : kindCode === "gross" ? "GROSS" : "UNKNOWN",
+  }];
+}
 
 function normalizeWorkMode(workModes: CleanedTheProtocolOffer["detailedWorkModes"]): WorkMode {
   const codes = new Set(workModes.map(({ code }) => code.trim().toLowerCase().replace(/\s+/g, "-")));
@@ -73,8 +104,12 @@ export function normalize(offer: TheProtocolRawOffer, options?: NormalizeOptions
   const levels = cleaned.positionLevelIds
     .map((level) => experienceLevels.get(level.trim().toLowerCase()))
     .filter((level) => level !== undefined);
-  const employmentTypes = [...new Set(cleaned.typesOfContracts.map(({ name }) =>
-    employmentTypesByName.find(([pattern]) => pattern.test(name))?.[1] ?? "OTHER"))];
+  const contracts = cleaned.typesOfContracts.map(({ name, salary }) => ({
+    employmentType: employmentTypesByName.find(([pattern]) => pattern.test(name))?.[1] ?? "OTHER",
+    salary,
+  }));
+  const employmentTypes = [...new Set(contracts.map(({ employmentType }) => employmentType))];
+  const salaries = contracts.flatMap(({ salary, employmentType }) => normalizeSalary(salary, employmentType));
   const publication = cleaned.publicationDetails;
 
   return parseNormalizedOffer({
@@ -90,8 +125,8 @@ export function normalize(offer: TheProtocolRawOffer, options?: NormalizeOptions
     categories: cleanStringArray(cleaned.specializations.map(({ name }) => name)),
     experienceLevels: [...new Set(levels)],
     employmentTypes,
-    salaries: [],
-    ...calculateMonthlySalary(null),
+    salaries,
+    ...calculateMonthlySalary(salaries[0] ?? null),
     skills: normalizeSkills(cleaned.technologies),
     languages: [],
     benefits: cleaned.benefits,

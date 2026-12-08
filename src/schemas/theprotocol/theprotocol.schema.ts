@@ -31,6 +31,14 @@ export const theProtocolListingOfferSchema = z.object({
 
 const technologySchema = z.union([z.string(), z.object({ name: z.string() })]);
 
+export const theProtocolSalarySchema = z.object({
+  from: z.number().nonnegative().nullish(),
+  to: z.number().nonnegative().nullish(),
+  currencyCode: z.string().trim().min(1),
+  timeUnit: z.object({ longForm: z.string().trim().min(1) }),
+  kindCode: z.string().trim().nullish(),
+});
+
 export const theProtocolDetailSchema = z.object({
   offerUrl: z.string().nullish(),
   logo: z.object({ uri: z.string().nullish() }).nullish(),
@@ -48,7 +56,7 @@ export const theProtocolDetailSchema = z.object({
       positionLevelIds: z.array(z.string()).nullish(),
       typesOfContracts: z.array(z.object({
         name: z.string(),
-        salary: z.null().default(null),
+        salary: theProtocolSalarySchema.nullable().default(null),
       })).nullish(),
     }).nullish(),
   }),

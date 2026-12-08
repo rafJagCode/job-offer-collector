@@ -1,3 +1,5 @@
+import type { TheProtocolSalary } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
+
 type TheProtocolTechnology = string | { name: string };
 
 export interface CleanedTheProtocolOffer {
@@ -12,7 +14,7 @@ export interface CleanedTheProtocolOffer {
   detailedWorkModes: { code: string }[];
   specializations: { name: string }[];
   positionLevelIds: string[];
-  typesOfContracts: { name: string; salary: null }[];
+  typesOfContracts: { name: string; salary: TheProtocolSalary | null }[];
   technologies: {
     expected: TheProtocolTechnology[];
     optional: TheProtocolTechnology[];
