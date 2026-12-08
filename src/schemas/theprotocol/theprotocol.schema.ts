@@ -35,7 +35,11 @@ export const theProtocolSalarySchema = z.object({
   from: z.number().nonnegative().nullish(),
   to: z.number().nonnegative().nullish(),
   currencyCode: z.string().trim().min(1),
-  timeUnit: z.object({ longForm: z.string().trim().min(1) }),
+  timeUnitId: z.int().nonnegative().nullish(),
+  timeUnit: z.object({
+    id: z.int().nonnegative().nullish(),
+    longForm: z.string().trim().min(1),
+  }),
   kindCode: z.string().trim().nullish(),
 });
 

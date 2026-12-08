@@ -42,21 +42,37 @@ const salaryPeriods = new Map<string, SalaryPeriod>([
   ["yearly", "YEAR"],
 ]);
 
+const salaryPeriodsById = new Map<number, SalaryPeriod>([
+  [0, "MONTH"],
+  [1, "HOUR"],
+]);
+
+function normalizeSalaryPeriod({ timeUnitId, timeUnit }: TheProtocolSalary): SalaryPeriod {
+  const unitId = timeUnitId ?? timeUnit.id;
+  const periodById = unitId == null ? undefined : salaryPeriodsById.get(unitId);
+  const periodByLabel = salaryPeriods.get(timeUnit.longForm.toLowerCase());
+  const conflictingIds = timeUnitId != null && timeUnit.id != null && timeUnitId !== timeUnit.id;
+  const conflictingPeriods = periodByLabel !== undefined && periodById !== undefined && periodByLabel !== periodById;
+  const period = periodByLabel ?? periodById;
+  if (!period || conflictingIds || conflictingPeriods) {
+    const reason = conflictingIds || conflictingPeriods ? "conflicting unit values" : "unsupported period";
+    const values = JSON.stringify({ longForm: timeUnit.longForm, timeUnitId, id: timeUnit.id });
+    throw new Error(`The Protocol schema drift at detail.offer.attributes.employment.typesOfContracts.salary.timeUnit: ${reason} ${values}.`);
+  }
+  return period;
+}
+
 function normalizeSalary(salary: TheProtocolSalary | null, employmentType: EmploymentType): UnifiedSalary[] {
   const min = salary?.from ?? null;
   const max = salary?.to ?? null;
   if (salary === null || (min === null && max === null)) {
     return [];
   }
-  const period = salaryPeriods.get(salary.timeUnit.longForm.toLowerCase());
-  if (!period) {
-    throw new Error("The Protocol schema drift at detail.offer.attributes.employment.typesOfContracts.salary.timeUnit: unsupported period.");
-  }
   const kindCode = salary.kindCode?.toLowerCase();
   return [{
     min,
     max,
-    period,
+    period: normalizeSalaryPeriod(salary),
     employmentType,
     currency: salary.currencyCode.toLowerCase() === "zł" ? "PLN" : salary.currencyCode.toUpperCase(),
     taxType: kindCode === "net (+ vat)" || kindCode === "net" ? "NET" : kindCode === "gross" ? "GROSS" : "UNKNOWN",

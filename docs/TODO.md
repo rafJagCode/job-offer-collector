@@ -48,6 +48,7 @@ The target is full collection from each supported source, with offers saved in `
 - [ ] S03 — SOLID bounded live verification (S02, confirmed access and separate run approval). Actual raw/normalized sample pairs, report and user review. Review: pending.
 - [ ] P02 — Protocol DTO/normalizer and collection (P01,C01,F03). Traverse all pages on confirmed authorized endpoints. Review: pending.
   - Wired listing rows and pagination from the supplied `/praca` data and removed the layout flag. Used the supplied standalone detail sample to map contract salary bounds, currency, period, and tax basis. The unified schema records net plus VAT as `NET`. Live pagination verification is pending.
+  - The supplied hourly salary normalized offline. Added a fallback for the observed monthly and hourly unit IDs and diagnostics for unsupported or conflicting values. Typecheck and lint passed.
 - [ ] P03 — Protocol bounded live verification (P02). Report real samples and gaps. Review: pending.
 - [ ] J01 — JJIT JSON-LD extraction and normalizer (C01). Map list/detail data and preserve ambiguous compensation. Review: pending.
 - [ ] J02 — JJIT pagination/detail collection (J01,F03). Deduplication, verified termination and partial errors. Review: pending.
