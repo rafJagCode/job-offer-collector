@@ -3,13 +3,12 @@ import type {
   TheProtocolPayloadLayout,
 } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
 import type { TheProtocolOfferLink, TheProtocolScraperOptions } from "../../scrapers/theprotocol/theprotocol.scraper.types.ts";
+import type { CollectionRunOptions } from "../collector.types.ts";
 
-export interface TheProtocolCollectOptions {
+export interface TheProtocolCollectOptions extends CollectionRunOptions {
   payloadLayout: TheProtocolPayloadLayout;
   /** Optional /praca URL with verified filter parameters. */
   listingUrl?: string;
-  /** Counts unique listing IDs, including offers already active in storage. */
-  limit?: number;
   /** Maximum number of listing page navigations. */
   maxListingPages?: number;
   /** Maximum number of listing and detail page navigations combined. */
