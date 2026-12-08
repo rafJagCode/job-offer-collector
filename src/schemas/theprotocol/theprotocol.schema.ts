@@ -40,11 +40,15 @@ function readPath(root: JsonValue, path: readonly string[]): JsonValue | undefin
   return value;
 }
 
+export function readTheProtocolPageProps(payload: unknown, label: string): TheProtocolOfferPayload {
+  return parsePayload(nextDataSchema, payload, label).props.pageProps;
+}
+
 export function parseTheProtocolListing(
   payload: unknown,
   layout: TheProtocolPayloadLayout["listing"],
 ): TheProtocolListingPayload {
-  const { props: { pageProps } } = parsePayload(nextDataSchema, payload, "listing");
+  const pageProps = readTheProtocolPageProps(payload, "listing");
   const offers = parsePayload(
     z.array(jsonValueSchema),
     readPath(pageProps, layout.offersPath),
@@ -61,7 +65,7 @@ export function parseTheProtocolDetail(
   payload: unknown,
   layout: TheProtocolPayloadLayout["detail"],
 ): TheProtocolOfferPayload {
-  const { props: { pageProps } } = parsePayload(nextDataSchema, payload, "detail");
+  const pageProps = readTheProtocolPageProps(payload, "detail");
   const offer = parsePayload(theProtocolOfferPayloadSchema, readPath(pageProps, layout.offerPath), "detail offer");
   // Validate provider fields while retaining the original JSON for inspection.
   parsePayload(layout.offerSchema, offer, "detail offer");

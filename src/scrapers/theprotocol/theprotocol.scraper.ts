@@ -5,6 +5,7 @@ import {
   pauseBetweenRequests,
   PlaywrightNavigationError,
 } from "../../playwright/index.ts";
+import type { PlaywrightNavigationOptions, PlaywrightSession } from "../../playwright/index.ts";
 import { parseTheProtocolDetail, parseTheProtocolListing } from "../../schemas/theprotocol/theprotocol.schema.ts";
 import type { TheProtocolPayloadLayout } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
 import type {
@@ -25,16 +26,24 @@ export class TheProtocolDetailUnavailableError extends Error {
   }
 }
 
-function readOfferLink(input: string): TheProtocolOfferLink {
+export function parseTheProtocolOfferLink(input: string): TheProtocolOfferLink | null {
   const url = URL.parse(input, ORIGIN);
   const externalId = url && DETAIL_PATH.exec(url.pathname)?.[1]?.toLowerCase();
   if (!url || url.origin !== ORIGIN || url.username || url.password || !externalId) {
-    throw new Error("The Protocol schema drift: expected a same-origin offer URL with a UUID.");
+    return null;
   }
   url.searchParams.delete("s");
   url.searchParams.delete("searchId");
   url.hash = "";
   return { externalId, url: url.href };
+}
+
+function readOfferLink(input: string): TheProtocolOfferLink {
+  const offer = parseTheProtocolOfferLink(input);
+  if (!offer) {
+    throw new Error("The Protocol schema drift: expected a same-origin offer URL with a UUID.");
+  }
+  return offer;
 }
 
 function resolveListingUrl(input: string | undefined): URL {
@@ -47,6 +56,48 @@ function resolveListingUrl(input: string | undefined): URL {
   }
   url.hash = "";
   return url;
+}
+
+async function readNextData(
+  page: PlaywrightSession["page"],
+  url: URL,
+  options?: PlaywrightNavigationOptions,
+): Promise<unknown> {
+  try {
+    return await fetchNextData(page, url, options);
+  } catch (error) {
+    if (error instanceof PlaywrightNavigationError && (error.code === "missing-data" || error.code === "invalid-json")) {
+      throw new Error(`The Protocol schema drift: ${error.message}`, { cause: error });
+    }
+    throw error;
+  }
+}
+
+export async function fetchTheProtocolDetailPayload(
+  page: PlaywrightSession["page"],
+  offer: TheProtocolOfferLink,
+  options?: PlaywrightNavigationOptions,
+): Promise<unknown> {
+  const expected = readOfferLink(offer.url);
+  if (expected.externalId !== offer.externalId) {
+    throw new Error("The Protocol offer URL does not match the requested ID.");
+  }
+  let payload: unknown;
+  try {
+    payload = await readNextData(page, new URL(expected.url), options);
+  } catch (error) {
+    if (error instanceof PlaywrightNavigationError && (
+      error.code === "timeout" || (error.code === "http-error" && error.status !== undefined
+        && (error.status === 404 || error.status === 410 || error.status >= 500))
+    )) {
+      throw new TheProtocolDetailUnavailableError(error.message);
+    }
+    throw error;
+  }
+  if (readOfferLink(page.url()).externalId !== expected.externalId) {
+    throw new Error("The Protocol schema drift: detail navigation returned a different offer ID.");
+  }
+  return payload;
 }
 
 export async function openTheProtocolScraper(
@@ -65,19 +116,11 @@ export async function openTheProtocolScraper(
   }
 
   let firstNavigation = true;
-  async function readNextData(url: URL): Promise<unknown> {
+  async function paceNavigation(): Promise<void> {
     if (!firstNavigation) {
       await pauseBetweenRequests(REQUEST_DELAY_MS);
     }
     firstNavigation = false;
-    try {
-      return await fetchNextData(page, url, options.navigation);
-    } catch (error) {
-      if (error instanceof PlaywrightNavigationError && (error.code === "missing-data" || error.code === "invalid-json")) {
-        throw new Error(`The Protocol schema drift: ${error.message}`, { cause: error });
-      }
-      throw error;
-    }
   }
 
   return {
@@ -87,7 +130,8 @@ export async function openTheProtocolScraper(
       if (pageNumber > 1) {
         url.searchParams.set("pageNumber", String(pageNumber));
       }
-      const payload = await readNextData(url);
+      await paceNavigation();
+      const payload = await readNextData(page, url, options.navigation);
       const loaded = new URL(page.url());
       // Compare parsed parameters to allow harmless differences in query encoding or ordering.
       loaded.searchParams.sort();
@@ -104,25 +148,8 @@ export async function openTheProtocolScraper(
       };
     },
     async fetchDetail(offer) {
-      const expected = readOfferLink(offer.url);
-      if (expected.externalId !== offer.externalId) {
-        throw new Error("The Protocol offer URL does not match the requested ID.");
-      }
-      let payload: unknown;
-      try {
-        payload = await readNextData(new URL(expected.url));
-      } catch (error) {
-        if (error instanceof PlaywrightNavigationError && (
-          error.code === "timeout" || (error.code === "http-error" && error.status !== undefined
-            && (error.status === 404 || error.status === 410 || error.status >= 500))
-        )) {
-          throw new TheProtocolDetailUnavailableError(error.message);
-        }
-        throw error;
-      }
-      if (readOfferLink(page.url()).externalId !== expected.externalId) {
-        throw new Error("The Protocol schema drift: detail navigation returned a different offer ID.");
-      }
+      await paceNavigation();
+      const payload = await fetchTheProtocolDetailPayload(page, offer, options.navigation);
       return parseTheProtocolDetail(payload, layout.detail);
     },
     close: () => session.close(),
