@@ -1,11 +1,11 @@
-import { SalaryPeriodSchema, UnifiedOfferSchema } from "../../schemas/unified/unified-offer.schema.ts";
+import { SalaryPeriodSchema } from "../../schemas/unified/unified-offer.schema.ts";
 import type {
   EmploymentType,
   UnifiedOffer,
   UnifiedSalary,
 } from "../../schemas/unified/unified-offer.schema.types.ts";
 import type { NormalizeOptions } from "../normalizer.types.ts";
-import { calculateMonthlySalary, toUtcIso } from "../normalizer.utils.ts";
+import { calculateMonthlySalary, normalizeBatch, parseNormalizedOffer, toUtcIso } from "../normalizer.utils.ts";
 import { clean } from "./justjoin.cleaner.ts";
 import type { CleanedJustJoinOffer } from "./justjoin.cleaner.types.ts";
 import type { JustJoinRawOffer } from "./justjoin.normalizer.types.ts";
@@ -49,7 +49,7 @@ export function normalize(offer: JustJoinRawOffer, options?: NormalizeOptions): 
   const salaryEmploymentType = employmentTypes.length === 1 ? employmentTypes[0] ?? null : null;
   const salaries = cleaned.baseSalary === null ? [] : [normalizeSalary(cleaned.baseSalary, salaryEmploymentType)];
 
-  return UnifiedOfferSchema.parse({
+  return parseNormalizedOffer({
     externalId: cleaned.externalId,
     source: "justjoin",
     url: cleaned.url,
@@ -76,6 +76,5 @@ export function normalize(offer: JustJoinRawOffer, options?: NormalizeOptions): 
 }
 
 export function normalizeMany(offers: readonly JustJoinRawOffer[], options?: NormalizeOptions): UnifiedOffer[] {
-  const scrapedAt = options?.scrapedAt ?? new Date().toISOString();
-  return offers.map((offer) => normalize(offer, { scrapedAt })).filter((offer) => offer !== null);
+  return normalizeBatch("justjoin", offers, (offer) => offer.externalId, normalize, options);
 }

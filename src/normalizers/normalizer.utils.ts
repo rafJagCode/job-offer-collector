@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { UnifiedOfferSchema } from "../schemas/unified/unified-offer.schema.ts";
+import type { NormalizeOptions } from "./normalizer.types.ts";
 import type { UnifiedOffer, UnifiedSalary } from "../schemas/unified/unified-offer.schema.types.ts";
 
 const namedEntities = new Map([
@@ -118,4 +120,39 @@ export function omitUndefined<T extends object>(record: T): Partial<T> {
     }
   }
   return result;
+}
+
+export function parseNormalizedOffer(value: unknown): UnifiedOffer {
+  const parsed = UnifiedOfferSchema.safeParse(value);
+  if (!parsed.success) {
+    throw parsed.error;
+  }
+  return parsed.data;
+}
+
+export function normalizeBatch<T>(
+  source: UnifiedOffer["source"],
+  offers: readonly T[],
+  getId: (offer: T) => string,
+  normalize: (offer: T, options: NormalizeOptions) => UnifiedOffer | null,
+  options?: NormalizeOptions,
+): UnifiedOffer[] {
+  const scrapedAt = options?.scrapedAt ?? new Date().toISOString();
+  const normalized: UnifiedOffer[] = [];
+  for (const offer of offers) {
+    try {
+      const result = normalize(offer, { scrapedAt });
+      if (result === null) {
+        console.warn(`[${source}] Skipped ${getId(offer)}: no usable detail.`);
+      } else {
+        normalized.push(result);
+      }
+    } catch (error) {
+      const summary = error instanceof z.ZodError
+        ? error.issues.map(({ path, code }) => `${path.join(".") || "offer"} (${code})`).join(", ")
+        : error instanceof Error ? error.message : "Normalization failed.";
+      console.warn(`[${source}] Skipped ${getId(offer)}: ${summary}`);
+    }
+  }
+  return normalized;
 }

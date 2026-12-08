@@ -1,12 +1,14 @@
 import type { SolidJobsSalaryDto } from "../../schemas/solidjobs/solidjobs.schema.ts";
-import { SalaryPeriodSchema, UnifiedOfferSchema } from "../../schemas/unified/unified-offer.schema.ts";
+import { SalaryPeriodSchema } from "../../schemas/unified/unified-offer.schema.ts";
 import type {
   ExperienceLevel,
   UnifiedOffer,
   UnifiedSalary,
 } from "../../schemas/unified/unified-offer.schema.types.ts";
 import type { NormalizeOptions } from "../normalizer.types.ts";
-import { calculateMonthlySalary, cleanStringArray, htmlToPlainText, toUtcIso } from "../normalizer.utils.ts";
+import {
+  calculateMonthlySalary, cleanStringArray, htmlToPlainText, normalizeBatch, parseNormalizedOffer, toUtcIso,
+} from "../normalizer.utils.ts";
 import type { SolidJobsOffer } from "./solidjobs.normalizer.types.ts";
 
 const experienceLevels = new Map<string, ExperienceLevel>([
@@ -57,7 +59,7 @@ export function normalize(offer: SolidJobsOffer, options?: NormalizeOptions): Un
     .filter((employmentType) => employmentType !== null))];
   const experienceLevel = experienceLevels.get(offer.experienceLevel.trim().toLowerCase());
 
-  return UnifiedOfferSchema.parse({
+  return parseNormalizedOffer({
     externalId: offer.jobOfferKey,
     source: "solidjobs",
     url: offer.url,
@@ -88,6 +90,5 @@ export function normalize(offer: SolidJobsOffer, options?: NormalizeOptions): Un
 }
 
 export function normalizeMany(offers: readonly SolidJobsOffer[], options?: NormalizeOptions): UnifiedOffer[] {
-  const scrapedAt = options?.scrapedAt ?? new Date().toISOString();
-  return offers.map((offer) => normalize(offer, { scrapedAt }));
+  return normalizeBatch("solidjobs", offers, (offer) => offer.jobOfferKey, normalize, options);
 }

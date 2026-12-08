@@ -1,4 +1,3 @@
-import { UnifiedOfferSchema } from "../../schemas/unified/unified-offer.schema.ts";
 import type {
   EmploymentType,
   ExperienceLevel,
@@ -7,7 +6,7 @@ import type {
   WorkMode,
 } from "../../schemas/unified/unified-offer.schema.types.ts";
 import type { NormalizeOptions } from "../normalizer.types.ts";
-import { calculateMonthlySalary, cleanStringArray, toUtcIso } from "../normalizer.utils.ts";
+import { calculateMonthlySalary, cleanStringArray, normalizeBatch, parseNormalizedOffer, toUtcIso } from "../normalizer.utils.ts";
 import { clean } from "./theprotocol.cleaner.ts";
 import type { CleanedTheProtocolOffer } from "./theprotocol.cleaner.types.ts";
 import type { TheProtocolRawOffer } from "./theprotocol.normalizer.types.ts";
@@ -78,7 +77,7 @@ export function normalize(offer: TheProtocolRawOffer, options?: NormalizeOptions
     employmentTypesByName.find(([pattern]) => pattern.test(name))?.[1] ?? "OTHER"))];
   const publication = cleaned.publicationDetails;
 
-  return UnifiedOfferSchema.parse({
+  return parseNormalizedOffer({
     externalId: cleaned.externalId,
     source: "theprotocol",
     url: cleaned.url,
@@ -105,6 +104,5 @@ export function normalize(offer: TheProtocolRawOffer, options?: NormalizeOptions
 }
 
 export function normalizeMany(offers: readonly TheProtocolRawOffer[], options?: NormalizeOptions): UnifiedOffer[] {
-  const scrapedAt = options?.scrapedAt ?? new Date().toISOString();
-  return offers.map((offer) => normalize(offer, { scrapedAt })).filter((offer) => offer !== null);
+  return normalizeBatch("theprotocol", offers, (offer) => offer.externalId, normalize, options);
 }
