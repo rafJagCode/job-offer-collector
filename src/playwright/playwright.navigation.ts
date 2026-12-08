@@ -44,6 +44,9 @@ async function navigate(page: Page, url: URL, options: PlaywrightNavigationOptio
   try {
     const response = await page.goto(url.href, { waitUntil: "commit", timeout: timeoutMs });
     const status = response?.status();
+    if (response?.headers()["cf-mitigated"] === "challenge") {
+      throw new PlaywrightNavigationError("challenge", "The page requires an access challenge.", status);
+    }
     if (status === 401 || status === 403) {
       throw new PlaywrightNavigationError("access-denied", `Access denied (HTTP ${status}).`, status);
     }
@@ -60,6 +63,9 @@ async function navigate(page: Page, url: URL, options: PlaywrightNavigationOptio
     await page.waitForLoadState("domcontentloaded", {
       timeout: Math.max(1, Math.ceil(deadline - performance.now())),
     });
+    if (/^just a moment[.!…]*$/i.test((await page.title()).trim())) {
+      throw new PlaywrightNavigationError("challenge", "The page requires an access challenge.", status);
+    }
   } catch (error) {
     if (error instanceof errors.TimeoutError) {
       throw new PlaywrightNavigationError("timeout", "Page navigation timed out.");
