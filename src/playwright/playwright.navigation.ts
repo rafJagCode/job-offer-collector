@@ -5,6 +5,7 @@ import type { Page } from "playwright";
 import type { PlaywrightNavigationErrorCode, PlaywrightNavigationOptions } from "./playwright.types.ts";
 
 const NEXT_DATA_SELECTOR = 'script#__NEXT_DATA__[type="application/json"]';
+const JSON_LD_SELECTOR = 'script[type="application/ld+json"]';
 const BLOCKED_RESOURCES = new Set(["image", "font", "stylesheet", "media"]);
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -21,12 +22,29 @@ export class PlaywrightNavigationError extends Error {
 }
 
 /** Register once on a page. Tracker entries match the host and its subdomains. */
-export async function blockPageResources(page: Page, trackerHosts: readonly string[] = []): Promise<void> {
+export async function blockPageResources(
+  page: Page,
+  trackerHostsOrMode: readonly string[] | "document-only" = [],
+): Promise<void> {
   await page.route("**/*", async (route) => {
     const request = route.request();
+    const resourceType = request.resourceType();
+    if (trackerHostsOrMode === "document-only") {
+      let isMainDocument = false;
+      if (resourceType === "document") {
+        try {
+          isMainDocument = request.frame() === page.mainFrame();
+        } catch {
+          // A navigation request can arrive before its frame is attached.
+        }
+      }
+      await (isMainDocument ? route.continue() : route.abort());
+      return;
+    }
+
     const host = new URL(request.url()).hostname;
-    const tracker = trackerHosts.some((domain) => host === domain || host.endsWith(`.${domain}`));
-    if (BLOCKED_RESOURCES.has(request.resourceType()) || tracker) {
+    const tracker = trackerHostsOrMode.some((domain) => host === domain || host.endsWith(`.${domain}`));
+    if (BLOCKED_RESOURCES.has(resourceType) || tracker) {
       await route.abort();
       return;
     }
@@ -77,6 +95,15 @@ async function navigate(page: Page, url: URL, options: PlaywrightNavigationOptio
 export async function fetchPageHtml(page: Page, url: URL, options: PlaywrightNavigationOptions = {}): Promise<string> {
   await navigate(page, url, options);
   return page.content();
+}
+
+export async function fetchJsonLdScripts(
+  page: Page,
+  url: URL,
+  options: PlaywrightNavigationOptions = {},
+): Promise<string[]> {
+  await navigate(page, url, options);
+  return page.locator(JSON_LD_SELECTOR).allTextContents();
 }
 
 export async function fetchNextData(page: Page, url: URL, options: PlaywrightNavigationOptions = {}): Promise<unknown> {

@@ -1,6 +1,7 @@
 export { openPlaywrightSession } from "./playwright.client.ts";
 export {
   blockPageResources,
+  fetchJsonLdScripts,
   fetchNextData,
   fetchPageHtml,
   pauseBetweenRequests,
