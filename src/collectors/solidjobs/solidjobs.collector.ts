@@ -1,7 +1,8 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { z } from "zod";
+import { solidJobsOfferSchema } from "../../schemas/solidjobs/solidjobs.schema.ts";
+import { createRequestBudget, createRequestPacer, IncompleteListingError, retryRequest } from "../collector.requests.ts";
 import type { SolidJobsCollectOptions, SolidJobsOffer } from "./solidjobs.collector.types.ts";
 import {
-  appendUniqueOffers,
   buildOffersPageUrl,
   fetchOffersPage,
   getNextPageIndex,
@@ -12,10 +13,23 @@ const DEFAULT_PAGE_SIZE = 30;
 const MAX_PAGE_SIZE = 500;
 const REQUEST_TIMEOUT_MS = 15_000;
 const PAGE_DELAY_MS = 500;
+const offerIdSchema = z.object({ jobOfferKey: z.string().regex(/\S/) });
+
+function retryAfter(error: unknown): string | null | undefined {
+  if (error instanceof IncompleteListingError || error instanceof TypeError
+    || (error instanceof DOMException && error.name === "TimeoutError")) {
+    return null;
+  }
+  if (error instanceof Error && "status" in error && typeof error.status === "number"
+    && "code" in error && error.code !== "challenge" && (error.status === 429 || error.status >= 500)) {
+    return "retryAfter" in error && typeof error.retryAfter === "string" ? error.retryAfter : null;
+  }
+  return undefined;
+}
 
 /** Collect pages sequentially from index zero and return the unique raw offers. */
 export async function collect(options: SolidJobsCollectOptions): Promise<SolidJobsOffer[]> {
-  const { campaign, limit, maxRequests, pageSize = DEFAULT_PAGE_SIZE } = options;
+  const { campaign, limit, maxRequests, pageSize = DEFAULT_PAGE_SIZE, signal, summary } = options;
 
   if (campaign.length === 0 || campaign.length > 64 || /[^a-z0-9-]/.test(campaign)) {
     throw new RangeError("SOLID.Jobs campaign must contain 1 to 64 lowercase letters, digits or hyphens.");
@@ -32,27 +46,63 @@ export async function collect(options: SolidJobsCollectOptions): Promise<SolidJo
 
   // Use one page size throughout so page offsets stay consistent.
   const requestPageSize = Math.min(pageSize, limit ?? pageSize);
-  const offersByKey = new Map<string, SolidJobsOffer>();
+  const offers: SolidJobsOffer[] = [];
+  const seen = options.seenExternalIds ?? new Set<string>();
+  const divisionIds = new Set<string>();
+  const useRequest = createRequestBudget(maxRequests);
+  const pace = options.beforeRequest ?? createRequestPacer(PAGE_DELAY_MS, 0, signal);
   let pageIndex: number | null = 0;
 
-  while (pageIndex !== null) {
-    if (maxRequests !== undefined && pageIndex >= maxRequests) {
-      throw new Error("SOLID.Jobs collection reached maxRequests before completing.");
+  while (pageIndex !== null && (limit === undefined || seen.size < limit)) {
+    const index = pageIndex;
+    const url = buildOffersPageUrl(options, index, requestPageSize);
+    const { entries, nextPage } = await retryRequest(async () => {
+      useRequest();
+      await pace();
+      const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+      const payload = await fetchOffersPage(url, signal ? AbortSignal.any([signal, timeout]) : timeout);
+      const page = parseOffersPage(payload);
+      const entries = page.jobs.map((record) => ({ record, id: offerIdSchema.safeParse(record).data?.jobOfferKey }));
+      const newIds = entries.filter(({ id }) => id !== undefined && !divisionIds.has(id));
+      const nextPage = getNextPageIndex(index, page, newIds.length);
+      return { entries, nextPage };
+    }, retryAfter, signal);
+    const batch: SolidJobsOffer[] = [];
+    for (const { id, record } of entries) {
+      if (limit !== undefined && seen.size >= limit) {
+        break;
+      }
+      if (id !== undefined) {
+        divisionIds.add(id);
+        if (seen.has(id)) {
+          continue;
+        }
+        seen.add(id);
+        if (summary) {
+          summary.discovered++;
+        }
+      }
+      const parsed = solidJobsOfferSchema.safeParse(record);
+      if (!parsed.success) {
+        if (summary) {
+          summary.failed++;
+        }
+        const issues = parsed.error.issues.map(({ path, code }) => `${path.join(".") || "offer"} (${code})`);
+        console.warn(`[solidjobs] Skipped ${id ?? `an offer on page ${index}`}: ${issues.join(", ")}.`);
+        continue;
+      }
+      batch.push(parsed.data);
     }
-    if (pageIndex > 0) {
-      await delay(PAGE_DELAY_MS);
+    if (summary) {
+      summary.scraped += batch.length;
     }
-
-    const url = buildOffersPageUrl(options, pageIndex, requestPageSize);
-    const payload = await fetchOffersPage(url, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
-    const page = parseOffersPage(payload);
-    const addedOffers = appendUniqueOffers(offersByKey, page.jobs, limit);
-    pageIndex = getNextPageIndex(pageIndex, page, addedOffers);
-
-    if (limit !== undefined && offersByKey.size >= limit) {
-      break;
+    if (options.onBatch) {
+      options.onBatch(batch);
+    } else {
+      offers.push(...batch);
     }
+    pageIndex = nextPage;
   }
 
-  return [...offersByKey.values()];
+  return offers;
 }

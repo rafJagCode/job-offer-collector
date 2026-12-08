@@ -1,7 +1,7 @@
 import { z } from "zod";
+import { IncompleteListingError } from "../collector.requests.ts";
 import type {
   SolidJobsCollectOptions,
-  SolidJobsOffer,
   SolidJobsOffersPage,
   SolidJobsResponseError,
 } from "./solidjobs.collector.types.ts";
@@ -11,7 +11,7 @@ const offersPageSchema = z.object({
   pageSize: z.int().positive(),
   totalCount: z.int().nonnegative(),
   totalPages: z.int().nonnegative(),
-  jobs: z.array(z.looseObject({ jobOfferKey: z.string().regex(/\S/) })),
+  jobs: z.array(z.unknown()),
 });
 
 export function buildOffersPageUrl(
@@ -67,7 +67,7 @@ export async function fetchOffersPage(url: URL, signal: AbortSignal): Promise<un
     return payload;
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error("SOLID.Jobs schema drift: expected a JSON offers page.");
+      throw new IncompleteListingError("SOLID.Jobs schema drift: expected a JSON offers page.");
     }
     throw error;
   }
@@ -105,26 +105,9 @@ export function parseOffersPage(payload: unknown): SolidJobsOffersPage {
   const result = offersPageSchema.safeParse(payload);
   if (!result.success) {
     const path = result.error.issues[0]?.path.join(".") || "root";
-    throw new Error(`SOLID.Jobs schema drift at ${path}.`);
+    throw new IncompleteListingError(`SOLID.Jobs schema drift at ${path}.`);
   }
   return result.data;
-}
-
-export function appendUniqueOffers(
-  offersByKey: Map<string, SolidJobsOffer>,
-  jobs: readonly SolidJobsOffer[],
-  limit?: number,
-): number {
-  const before = offersByKey.size;
-  for (const job of jobs) {
-    if (limit !== undefined && offersByKey.size >= limit) {
-      break;
-    }
-    if (!offersByKey.has(job.jobOfferKey)) {
-      offersByKey.set(job.jobOfferKey, job);
-    }
-  }
-  return offersByKey.size - before;
 }
 
 export function getNextPageIndex(
@@ -133,16 +116,16 @@ export function getNextPageIndex(
   addedOffers: number,
 ): number | null {
   if (page.pageIndex !== requestedPageIndex) {
-    throw new Error(`SOLID.Jobs pagination returned page ${page.pageIndex} for page ${requestedPageIndex}.`);
+    throw new IncompleteListingError(`SOLID.Jobs pagination returned page ${page.pageIndex} for page ${requestedPageIndex}.`);
   }
   if (page.pageIndex === 0 && page.totalCount === 0 && page.jobs.length === 0 && page.totalPages <= 1) {
     return null;
   }
   if (page.pageIndex >= page.totalPages || page.jobs.length > page.pageSize) {
-    throw new Error(`SOLID.Jobs returned inconsistent pagination metadata at page ${page.pageIndex}.`);
+    throw new IncompleteListingError(`SOLID.Jobs returned inconsistent pagination metadata at page ${page.pageIndex}.`);
   }
   if (addedOffers === 0) {
-    throw new Error(`SOLID.Jobs pagination made no progress at page ${page.pageIndex}.`);
+    throw new IncompleteListingError(`SOLID.Jobs pagination made no progress at page ${page.pageIndex}.`);
   }
 
   const nextPageIndex = page.pageIndex + 1;

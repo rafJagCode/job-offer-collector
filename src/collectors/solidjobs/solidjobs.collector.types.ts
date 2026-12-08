@@ -1,3 +1,6 @@
+import type { SolidJobsOfferDto } from "../../schemas/solidjobs/solidjobs.schema.ts";
+import type { CollectionRunOptions, CollectionSummary } from "../collector.types.ts";
+
 export type SolidJobsDivision =
   | "IT"
   | "Engineering"
@@ -17,7 +20,7 @@ export interface SolidJobsFilters {
   minimumSalary?: number;
 }
 
-export interface SolidJobsCollectOptions {
+export interface SolidJobsCollectOptions extends CollectionRunOptions {
   division: SolidJobsDivision;
   campaign: string;
   filters?: SolidJobsFilters;
@@ -25,24 +28,22 @@ export interface SolidJobsCollectOptions {
   sortDirection?: "asc" | "desc";
   /** Number of offers requested per API page. The API allows up to 500. */
   pageSize?: number;
-  /** Maximum number of unique offers to return across all pages. */
-  limit?: number;
-  /** Maximum number of page requests. Reaching it before completion rejects the run. */
+  /** Maximum number of HTTP attempts, including retries. */
   maxRequests?: number;
+  onBatch?: (offers: SolidJobsOffer[]) => void;
+  beforeRequest?: () => Promise<void>;
+  seenExternalIds?: Set<string>;
+  summary?: CollectionSummary;
 }
 
-/** Raw provider record. The collector uses the offer key for deduplication. */
-export interface SolidJobsOffer {
-  jobOfferKey: string;
-  [field: string]: unknown;
-}
+export type SolidJobsOffer = SolidJobsOfferDto;
 
 export interface SolidJobsOffersPage {
   pageIndex: number;
   pageSize: number;
   totalCount: number;
   totalPages: number;
-  jobs: SolidJobsOffer[];
+  jobs: unknown[];
 }
 
 export interface SolidJobsResponseError extends Error {
