@@ -7,10 +7,16 @@ const offerTables = {
   justjoin: 'justjoin_offers',
 } as const;
 
+const activeOfferSourceNames = {
+  theprotocol: 'The Protocol',
+  justjoin: 'Just Join IT',
+};
+
 type JsonValue = null | boolean | number | string | readonly JsonValue[] | JsonObject;
 type JsonObject = { readonly [key: string]: JsonValue | undefined };
 
 export type OfferSource = keyof typeof offerTables;
+type ActiveOfferSource = keyof typeof activeOfferSourceNames;
 
 export interface OfferToSave {
   readonly externalId: string;
@@ -23,8 +29,13 @@ export interface OfferRepository {
   saveOffers(source: OfferSource, offers: readonly OfferToSave[]): void;
   removeOffer(source: OfferSource, externalId: string): void;
   getActiveTheProtocolOfferIds(): Set<string>;
+  getActiveOfferIds(source: ActiveOfferSource): Set<string>;
   getChangeToken(): number;
-  markMissingAsInactive(seenExternalIds: ReadonlySet<string>, changeToken: number): void;
+  markMissingAsInactive(
+    seenExternalIds: ReadonlySet<string>,
+    changeToken: number,
+    source?: ActiveOfferSource,
+  ): void;
 }
 
 function getChangeToken(database: DatabaseSync): number {
@@ -35,12 +46,12 @@ function getChangeToken(database: DatabaseSync): number {
   return token;
 }
 
-function getActiveTheProtocolOfferIds(database: DatabaseSync): Set<string> {
-  const rows = database.prepare('SELECT external_id FROM theprotocol_offers WHERE is_active = 1').all();
+function getActiveOfferIds(database: DatabaseSync, source: ActiveOfferSource): Set<string> {
+  const rows = database.prepare(`SELECT external_id FROM ${offerTables[source]} WHERE is_active = 1`).all();
   const ids = new Set<string>();
   for (const { external_id } of rows) {
     if (typeof external_id !== 'string') {
-      throw new Error('SQLite returned an invalid The Protocol offer ID.');
+      throw new Error(`SQLite returned an invalid ${activeOfferSourceNames[source]} offer ID.`);
     }
     ids.add(external_id);
   }
@@ -56,15 +67,15 @@ export function createOfferRepository(database: DatabaseSync): OfferRepository {
         return;
       }
 
-      const theProtocolUpdate = source === 'theprotocol'
-        ? ', is_active = 1 WHERE excluded.scraped_at >= theprotocol_offers.scraped_at'
-        : '';
+      const activeUpdate = source === 'solidjobs'
+        ? ''
+        : `, is_active = 1 WHERE excluded.scraped_at >= ${offerTables[source]}.scraped_at`;
       const upsert = database.prepare(`
         INSERT INTO ${offerTables[source]} (external_id, payload_json, scraped_at)
         VALUES (?, ?, ?)
         ON CONFLICT (external_id) DO UPDATE SET
           payload_json = excluded.payload_json,
-          scraped_at = excluded.scraped_at${theProtocolUpdate}
+          scraped_at = excluded.scraped_at${activeUpdate}
       `);
 
       database.exec('BEGIN IMMEDIATE');
@@ -86,22 +97,26 @@ export function createOfferRepository(database: DatabaseSync): OfferRepository {
     },
 
     getActiveTheProtocolOfferIds() {
-      return getActiveTheProtocolOfferIds(database);
+      return getActiveOfferIds(database, 'theprotocol');
+    },
+
+    getActiveOfferIds(source) {
+      return getActiveOfferIds(database, source);
     },
 
     getChangeToken() {
       return getChangeToken(database);
     },
 
-    markMissingAsInactive(seenExternalIds, changeToken) {
+    markMissingAsInactive(seenExternalIds, changeToken, source = 'theprotocol') {
       database.exec('BEGIN IMMEDIATE');
       try {
         // A concurrent connection might have changed which offers were active during discovery.
         if (getChangeToken(database) !== changeToken) {
-          throw new Error('SQLite changed during The Protocol collection. Inactive offers were not updated.');
+          throw new Error(`SQLite changed during ${activeOfferSourceNames[source]} collection. Inactive offers were not updated.`);
         }
-        const deactivate = database.prepare('UPDATE theprotocol_offers SET is_active = 0 WHERE external_id = ?');
-        for (const externalId of getActiveTheProtocolOfferIds(database)) {
+        const deactivate = database.prepare(`UPDATE ${offerTables[source]} SET is_active = 0 WHERE external_id = ?`);
+        for (const externalId of getActiveOfferIds(database, source)) {
           if (!seenExternalIds.has(externalId)) {
             deactivate.run(externalId);
           }
