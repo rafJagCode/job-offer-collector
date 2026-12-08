@@ -40,3 +40,6 @@ export const solidJobsOfferSchema = z.strictObject({
   validTo: timestamp,
   updatedAt: timestamp.nullable(),
 });
+
+export type SolidJobsOfferDto = z.infer<typeof solidJobsOfferSchema>;
+export type SolidJobsSalaryDto = z.infer<typeof solidJobsSalarySchema>;
