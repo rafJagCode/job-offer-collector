@@ -16,7 +16,7 @@ export async function collect(
   const navigation = options.signal
     ? { ...options.scraper?.navigation, signal: options.signal }
     : options.scraper?.navigation;
-  const scraper = await openTheProtocolScraper(options.payloadLayout, options.listingUrl, {
+  const scraper = await openTheProtocolScraper(options.listingUrl, {
     ...options.scraper,
     ...(navigation && { navigation }),
   });

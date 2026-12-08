@@ -38,7 +38,7 @@ The target is full collection from each supported source, with offers saved in `
 - [ ] F02 — Wire the CLI through `src/index.ts` and implement local SQLite storage in `src/storage/`. Review: pending.
   - Implemented the SQLite connection lifecycle. Typecheck and lint passed. Manual checks on Node 22.17.0 confirmed parent directory creation, WAL for a temporary database, foreign keys, the 5-second busy timeout, connection reuse, repeated close, reopening, and `:memory:` isolation.
   - The earlier storage version created one offers table per source. Manual checks confirmed source isolation, updates, failed-batch rollback, and preservation of a saved inspection row.
-  - Wired the CLI to the unified offers repository. Typecheck and lint passed. Offline inspection verified a retried SOLID.Jobs request, per-offer validation, batch persistence through a later listing failure, and reconciliation with both known and newly fetched IDs. The Protocol still needs verified listing paths and a non-null salary sample. Live verification is pending.
+  - Wired the CLI to the unified offers repository. Typecheck and lint passed. Offline inspection verified a retried SOLID.Jobs request, per-offer validation, batch persistence through a later listing failure, and reconciliation with both known and newly fetched IDs. Live verification is pending.
 - [ ] F03 — HTTP helper and collection loop (F02). Sequential pacing, limits, timeout, and stop conditions. Review: pending.
 
 ## Normalize and verify each collector
@@ -47,6 +47,7 @@ The target is full collection from each supported source, with offers saved in `
 - [ ] S02 — SOLID list pagination and export (S01,F03). Export collected pages as a validated package with a quality report. Review: pending.
 - [ ] S03 — SOLID bounded live verification (S02, confirmed access and separate run approval). Actual raw/normalized sample pairs, report and user review. Review: pending.
 - [ ] P02 — Protocol DTO/normalizer and collection (P01,C01,F03). Traverse all pages on confirmed authorized endpoints. Review: pending.
+  - Wired listing rows and pagination from the supplied `/praca` data and removed the layout flag. Live pagination verification is pending.
 - [ ] P03 — Protocol bounded live verification (P02). Report real samples and gaps. Review: pending.
 - [ ] J01 — JJIT JSON-LD extraction and normalizer (C01). Map list/detail data and preserve ambiguous compensation. Review: pending.
 - [ ] J02 — JJIT pagination/detail collection (J01,F03). Deduplication, verified termination and partial errors. Review: pending.

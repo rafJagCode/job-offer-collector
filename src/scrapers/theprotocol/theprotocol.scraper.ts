@@ -6,8 +6,11 @@ import {
   PlaywrightNavigationError,
 } from "../../playwright/index.ts";
 import type { PlaywrightNavigationOptions, PlaywrightSession } from "../../playwright/index.ts";
-import { parseTheProtocolDetail, parseTheProtocolListing } from "../../schemas/theprotocol/theprotocol.schema.ts";
-import type { TheProtocolPayloadLayout } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
+import {
+  parseTheProtocolDetail,
+  parseTheProtocolListing,
+  theProtocolListingOfferSchema,
+} from "../../schemas/theprotocol/theprotocol.schema.ts";
 import type {
   TheProtocolOfferLink,
   TheProtocolScraper,
@@ -16,7 +19,8 @@ import type {
 
 const ORIGIN = "https://theprotocol.it";
 const LISTING_PATH = "/praca";
-const DETAIL_PATH = /^\/szczegoly\/praca\/[^/]+,oferta,([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})\/?$/i;
+const DETAIL_PREFIX = "/szczegoly/praca/";
+const DETAIL_PATH = /^\/(?:(?:szczegoly\/)?praca\/)?([^/]+,oferta,([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}))\/?$/i;
 const MIN_REQUEST_DELAY_MS = 1_500;
 const REQUEST_DELAY_JITTER_MS = 2_000;
 
@@ -28,11 +32,17 @@ export class TheProtocolDetailUnavailableError extends Error {
 }
 
 export function parseTheProtocolOfferLink(input: string): TheProtocolOfferLink | null {
-  const url = URL.parse(input, ORIGIN);
-  const externalId = url && DETAIL_PATH.exec(url.pathname)?.[1]?.toLowerCase();
-  if (!url || url.origin !== ORIGIN || url.username || url.password || !externalId) {
+  const url = URL.parse(input.trim(), ORIGIN);
+  if (!url || url.origin !== ORIGIN || url.username || url.password) {
     return null;
   }
+  const match = DETAIL_PATH.exec(url.pathname);
+  const slug = match?.[1];
+  const externalId = match?.[2]?.toLowerCase();
+  if (!slug || !externalId) {
+    return null;
+  }
+  url.pathname = DETAIL_PREFIX + slug;
   url.searchParams.delete("s");
   url.searchParams.delete("searchId");
   url.hash = "";
@@ -102,7 +112,6 @@ export async function fetchTheProtocolDetailPayload(
 }
 
 export async function openTheProtocolScraper(
-  layout: TheProtocolPayloadLayout,
   listingUrl: string | undefined,
   options: TheProtocolScraperOptions = {},
 ): Promise<TheProtocolScraper> {
@@ -142,14 +151,21 @@ export async function openTheProtocolScraper(
         || loaded.searchParams.toString() !== url.searchParams.toString()) {
         throw new Error("The Protocol listing navigation changed the requested scope.");
       }
-      const listing = parseTheProtocolListing(payload, layout.listing);
+      const listing = parseTheProtocolListing(payload);
       const issues: string[] = [];
-      const offers = listing.offerUrls.flatMap((value, index) => {
-        const link = typeof value === "string" ? parseTheProtocolOfferLink(value) : null;
-        if (!link) {
-          issues.push(`Invalid offer URL at listing position ${index + 1}.`);
+      const offers = listing.offers.flatMap((value, index) => {
+        const row = theProtocolListingOfferSchema.safeParse(value);
+        if (!row.success) {
+          const field = row.error.issues[0]?.path.join(".") || "offer";
+          issues.push(`Invalid ${field} at listing position ${index + 1}.`);
+          return [];
         }
-        return link ? [link] : [];
+        const link = parseTheProtocolOfferLink(row.data.offerUrlName);
+        if (!link || link.externalId !== row.data.id.toLowerCase()) {
+          issues.push(`Invalid detail URL or mismatched ID at listing position ${index + 1}.`);
+          return [];
+        }
+        return [link];
       });
       return {
         pageNumber: listing.pageNumber,
@@ -161,7 +177,14 @@ export async function openTheProtocolScraper(
     async fetchDetail(offer) {
       await paceNavigation();
       const payload = await fetchTheProtocolDetailPayload(page, offer, options.navigation);
-      return parseTheProtocolDetail(payload, layout.detail);
+      const detail = parseTheProtocolDetail(payload, offer.externalId);
+      if (detail === null) {
+        const message = "The detail page did not include an offer.";
+        throw new TheProtocolDetailUnavailableError(message, {
+          cause: new PlaywrightNavigationError("missing-data", message),
+        });
+      }
+      return detail;
     },
     close: () => session.close(),
   };

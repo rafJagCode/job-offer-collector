@@ -1,7 +1,5 @@
-import { readFile } from "node:fs/promises";
 import type { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
-import { z } from "zod";
 import { collect as collectJustJoin } from "./collectors/justjoin/justjoin.collector.ts";
 import { createRequestBudget, createRequestPacer, IncompleteListingError } from "./collectors/collector.requests.ts";
 import type { CollectionRepository, CollectionRunOptions, CollectionSummary } from "./collectors/collector.types.ts";
@@ -9,7 +7,6 @@ import { collect as collectSolidJobs } from "./collectors/solidjobs/solidjobs.co
 import type { SolidJobsDivision } from "./collectors/solidjobs/solidjobs.collector.types.ts";
 import { collect as collectTheProtocol } from "./collectors/theprotocol/theprotocol.collector.ts";
 import { normalizeSolidJobsOffers } from "./normalizers/index.ts";
-import { theProtocolOfferPayloadSchema } from "./schemas/theprotocol/theprotocol.schema.ts";
 import { JobSourceSchema } from "./schemas/unified/unified-offer.schema.ts";
 import type { JobSource } from "./schemas/unified/unified-offer.schema.types.ts";
 import { closeDatabase, createDatabase, OfferRepository } from "./storage/index.ts";
@@ -18,14 +15,6 @@ const sources = ["solidjobs", "justjoin", "theprotocol"] as const;
 const divisions: readonly SolidJobsDivision[] = [
   "IT", "Engineering", "Marketing", "Sales", "HR", "Logistics", "Finances", "Other",
 ];
-const pathSchema = z.array(z.string().trim().min(1)).min(1);
-const protocolLayoutSchema = z.strictObject({
-  offersPath: pathSchema,
-  offerUrlPath: pathSchema,
-  pageNumberPath: pathSchema,
-  totalPagesPath: pathSchema,
-});
-
 type RunStatus = "not run" | "complete" | "partial" | "failed" | "interrupted";
 
 function positiveInteger(value: string | undefined, flag: string): number | undefined {
@@ -119,16 +108,14 @@ async function main(): Promise<void> {
       limit: { type: "string" },
       campaign: { type: "string" },
       "max-requests": { type: "string" },
-      "protocol-layout": { type: "string" },
       help: { type: "boolean" },
     },
   });
   if (values.help) {
     console.log([
       "Usage: pnpm collect [--source=solidjobs|justjoin|theprotocol] [--limit=10]",
-      "                    [--campaign=identifier] [--max-requests=number] [--protocol-layout=path]",
+      "                    [--campaign=identifier] [--max-requests=number]",
       "SOLID.Jobs campaign can also be set with SOLIDJOBS_CAMPAIGN.",
-      "The Protocol requires a verified listing layout file (or THEPROTOCOL_LAYOUT).",
       "Request caps apply per source and include retries.",
     ].join("\n"));
     return;
@@ -141,7 +128,6 @@ async function main(): Promise<void> {
   const limit = positiveInteger(values.limit, "--limit");
   const maxRequests = positiveInteger(values["max-requests"], "--max-requests");
   const campaign = values.campaign ?? process.env.SOLIDJOBS_CAMPAIGN ?? "job-offer-collector";
-  const protocolLayout = values["protocol-layout"] ?? process.env.THEPROTOCOL_LAYOUT;
   const controller = new AbortController();
   const { signal } = controller;
   const runOptions = { signal, ...(limit !== undefined && { limit }) };
@@ -179,22 +165,7 @@ async function main(): Promise<void> {
           } else if (name === "justjoin") {
             await collectJustJoin(browserOptions, storage, stats);
           } else {
-            if (!protocolLayout) {
-              throw new Error("Set --protocol-layout or THEPROTOCOL_LAYOUT to a verified listing layout file.");
-            }
-            const json: unknown = JSON.parse(await readFile(protocolLayout, { encoding: "utf8", signal }));
-            const listing = protocolLayoutSchema.safeParse(json);
-            if (!listing.success) {
-              const keys = listing.error.issues.map(({ path }) => path.join(".") || "layout");
-              throw new Error(`Invalid The Protocol listing layout: ${keys.join(", ")}.`);
-            }
-            await collectTheProtocol({
-              ...browserOptions,
-              payloadLayout: {
-                listing: listing.data,
-                detail: { offerPath: ["offer"], offerSchema: theProtocolOfferPayloadSchema },
-              },
-            }, storage, stats);
+            await collectTheProtocol(browserOptions, storage, stats);
           }
           report.status = signal.aborted ? "interrupted" : stats.failed > 0 ? "partial" : "complete";
         } catch (error) {

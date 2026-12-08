@@ -1,12 +1,8 @@
-import type {
-  TheProtocolOfferPayload,
-  TheProtocolPayloadLayout,
-} from "../../schemas/theprotocol/theprotocol.schema.types.ts";
+import type { TheProtocolOfferDetail } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
 import type { TheProtocolOfferLink, TheProtocolScraperOptions } from "../../scrapers/theprotocol/theprotocol.scraper.types.ts";
 import type { CollectionRunOptions } from "../collector.types.ts";
 
 export interface TheProtocolCollectOptions extends CollectionRunOptions {
-  payloadLayout: TheProtocolPayloadLayout;
   /** Optional /praca URL with verified filter parameters. */
   listingUrl?: string;
   /** Maximum number of listing page navigations. */
@@ -18,5 +14,5 @@ export interface TheProtocolCollectOptions extends CollectionRunOptions {
 }
 
 export interface TheProtocolOffer extends TheProtocolOfferLink {
-  payload: TheProtocolOfferPayload;
+  payload: TheProtocolOfferDetail;
 }

@@ -1,5 +1,5 @@
 import type { PlaywrightBrowserOptions, PlaywrightNavigationOptions } from "../../playwright/index.ts";
-import type { TheProtocolOfferPayload } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
+import type { TheProtocolOfferDetail } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
 
 export interface TheProtocolScraperOptions {
   browser?: Pick<PlaywrightBrowserOptions, "headless" | "viewport" | "locale">;
@@ -21,6 +21,6 @@ export interface TheProtocolListingPage {
 export interface TheProtocolScraper {
   readonly hasListingFilters: boolean;
   fetchListing(pageNumber: number): Promise<TheProtocolListingPage>;
-  fetchDetail(offer: TheProtocolOfferLink): Promise<TheProtocolOfferPayload>;
+  fetchDetail(offer: TheProtocolOfferLink): Promise<TheProtocolOfferDetail>;
   close(): Promise<void>;
 }

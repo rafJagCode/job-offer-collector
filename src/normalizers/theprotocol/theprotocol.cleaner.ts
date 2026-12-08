@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { theProtocolDetailSchema } from "../../schemas/theprotocol/theprotocol.schema.ts";
 import { cleanStringArray } from "../normalizer.utils.ts";
 import type { CleanedTheProtocolOffer } from "./theprotocol.cleaner.types.ts";
 import type { TheProtocolRawOffer } from "./theprotocol.normalizer.types.ts";
 
-const technologySchema = z.union([z.string(), z.object({ name: z.string() })]);
 const httpUrlSchema = z.url({ protocol: /^https?$/ });
 const sectionElementsSchema = z.array(z.string());
 
@@ -13,37 +13,6 @@ const listingSchema = z.object({
 }).nullish();
 
 const pagePropsSchema = z.object({ offer: z.unknown().optional() }).nullish();
-
-const offerSchema = z.object({
-  offerUrl: z.string().nullish(),
-  logo: z.object({ uri: z.string().nullish() }).nullish(),
-  textSections: z.array(z.object({ type: z.string(), elements: z.unknown().optional() })).nullish(),
-  attributes: z.object({
-    title: z.object({ value: z.string() }),
-    employer: z.object({ name: z.string() }),
-    workplaces: z.array(z.object({
-      city: z.string().nullish(),
-      location: z.string().nullish(),
-    })).nullish(),
-    specializations: z.array(z.object({ name: z.string() })).nullish(),
-    employment: z.object({
-      detailedWorkModes: z.array(z.object({ code: z.string().trim() })).nullish(),
-      positionLevelIds: z.array(z.string()).nullish(),
-      // The saved samples do not establish the structure of a non-null salary.
-      typesOfContracts: z.array(z.object({ name: z.string(), salary: z.null().default(null) })).nullish(),
-    }).nullish(),
-  }),
-  technologies: z.object({
-    expected: z.array(technologySchema).nullish(),
-    optional: z.array(technologySchema).nullish(),
-  }).nullish(),
-  publicationDetails: z.object({
-    isActive: z.boolean().nullish(),
-    dateOfInitialPublicationUtc: z.string().nullish(),
-    archivizationDateUtc: z.string().nullish(),
-    lastPublishedUtc: z.string().nullish(),
-  }).nullish(),
-});
 
 const descriptionSections = new Set([
   "responsibilities",
@@ -88,7 +57,7 @@ export function clean(offer: TheProtocolRawOffer): CleanedTheProtocolOffer | nul
     return null;
   }
 
-  const detail = parsePayload(offerSchema, rawDetail, "detail.offer");
+  const detail = "payload" in offer ? offer.payload : parsePayload(theProtocolDetailSchema, rawDetail, "detail.offer");
   const listing = parsePayload(listingSchema, "listingData" in offer ? offer.listingData : null, "listing");
   const employment = detail.attributes.employment;
   const sections = (detail.textSections ?? []).flatMap(({ type, elements }, index) => {
