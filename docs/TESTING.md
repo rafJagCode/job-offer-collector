@@ -23,3 +23,13 @@ The preview records an unavailable detail in `detailError` and continues to the 
 ```sh
 node --experimental-strip-types theprotocol-test.ts
 ```
+
+## Just Join IT browser preview
+
+After approval for one listing navigation and up to five detail navigations, run the [browser preview](../justjoin-test.ts) from the repository root with Node.js 22.17 or later and Chrome installed. It saves the selected listing records and their JobPosting JSON-LD to a timestamped `data/justjoin-sample-*.json` file.
+
+The preview records an unavailable detail in `detailError` and continues to the next offer. An access challenge, denial, rate limit, or schema drift stops further navigation. When fewer than five details are available, the preview saves the results gathered and exits with status 1.
+
+```sh
+node --experimental-strip-types justjoin-test.ts
+```

@@ -29,6 +29,7 @@ The target is full collection from each supported source, with offers saved in `
 - [ ] J00 — Just Join IT third. Discover offer links from a list page and save the list and detail JSON-LD locally. Inspect the original JobPosting fields, including descriptions and compensation.
   - Implemented the Playwright JSON-LD scraper, source schemas, paginated collector, and SQLite delta checks from the supplied examples. Missing or repeated listings stop discovery. Only an uncapped, unfiltered run that reaches an explicit empty listing and has no detail failures can mark offers inactive.
   - Typecheck and lint passed on Node 22.17.0 using the installed binaries. Review: pending a separately approved bounded live run to verify provider payloads, pagination, and persistence.
+  - Added the [browser preview](../justjoin-test.ts) for one listing and up to five detail navigations, with local JSON output. Typecheck, lint, and the offline `--help` check passed. The live preview is pending approval.
 
 ## Contract and collection tools
 
