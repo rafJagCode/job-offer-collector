@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "solidjobs-test.ts", "theprotocol-test.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "solidjobs-test.ts", "theprotocol-test.ts", "justjoin-test.ts"]
 }
