@@ -24,10 +24,7 @@ export class PlaywrightNavigationError extends Error {
 }
 
 /** Register once on a page. Tracker entries match the host and its subdomains. */
-export async function blockPageResources(
-  page: Page,
-  trackerHostsOrMode: readonly string[] | "document-only" = [],
-): Promise<void> {
+export async function blockPageResources(page: Page, trackerHostsOrMode: readonly string[] | "document-only" = []): Promise<void> {
   await page.route("**/*", async (route) => {
     const request = route.request();
     const resourceType = request.resourceType();
@@ -77,19 +74,15 @@ async function navigate(page: Page, url: URL, options: PlaywrightNavigationOptio
       throw new PlaywrightNavigationError("navigation-error", `Browser navigation failed${code ? ` (${code})` : ""}.`);
     }
     const status = response?.status();
-    if (response?.headers()["cf-mitigated"] === "challenge") {
-      throw new PlaywrightNavigationError("challenge", "The page requires an access challenge.", status);
-    }
+
     if (status === 401 || status === 403 || status === 451) {
       throw new PlaywrightNavigationError("access-denied", `Access denied (HTTP ${status}).`, status);
     }
     if (status === 429) {
-      throw new PlaywrightNavigationError("rate-limited", "Request rate limited (HTTP 429).", status,
-        response?.headers()["retry-after"]);
+      throw new PlaywrightNavigationError("rate-limited", "Request rate limited (HTTP 429).", status, response?.headers()["retry-after"]);
     }
     if (status === undefined || status < 200 || status >= 300) {
-      throw new PlaywrightNavigationError("http-error", `Unexpected HTTP status: ${status ?? "none"}.`, status,
-        response?.headers()["retry-after"]);
+      throw new PlaywrightNavigationError("http-error", `Unexpected HTTP status: ${status ?? "none"}.`, status, response?.headers()["retry-after"]);
     }
     if (new URL(page.url()).origin !== url.origin) {
       throw new PlaywrightNavigationError("unexpected-origin", "Navigation left the requested origin.");
@@ -98,13 +91,7 @@ async function navigate(page: Page, url: URL, options: PlaywrightNavigationOptio
     await page.waitForLoadState("domcontentloaded", {
       timeout: Math.max(1, Math.ceil(deadline - performance.now())),
     });
-    const waitingTitle = /^just a moment[.!…]*$/i;
-    if (waitingTitle.test((await page.title()).trim())) {
-      await sleep(Math.max(0, Math.min(1_500, Math.floor(deadline - performance.now()))), undefined, { signal });
-      if (waitingTitle.test((await page.title()).trim())) {
-        throw new PlaywrightNavigationError("challenge", "The page requires an access challenge.", status);
-      }
-    }
+
     if (new URL(page.url()).origin !== url.origin) {
       throw new PlaywrightNavigationError("unexpected-origin", "Navigation left the requested origin.");
     }
@@ -121,11 +108,7 @@ export async function fetchPageHtml(page: Page, url: URL, options: PlaywrightNav
   return page.content();
 }
 
-export async function fetchJsonLdScripts(
-  page: Page,
-  url: URL,
-  options: PlaywrightNavigationOptions = {},
-): Promise<string[]> {
+export async function fetchJsonLdScripts(page: Page, url: URL, options: PlaywrightNavigationOptions = {}): Promise<string[]> {
   await navigate(page, url, options);
   return page.locator(JSON_LD_SELECTOR).allTextContents();
 }

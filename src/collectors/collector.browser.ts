@@ -23,8 +23,7 @@ interface BrowserCollection<T> extends CollectionRunOptions {
 
 function navigationError(error: unknown): PlaywrightNavigationError | undefined {
   const cause: unknown = error instanceof Error ? error.cause : undefined;
-  return error instanceof PlaywrightNavigationError ? error
-    : cause instanceof PlaywrightNavigationError ? cause : undefined;
+  return error instanceof PlaywrightNavigationError ? error : cause instanceof PlaywrightNavigationError ? cause : undefined;
 }
 
 function retryDetail(error: unknown): string | null | undefined {
@@ -32,17 +31,17 @@ function retryDetail(error: unknown): string | null | undefined {
   if (navigation?.code === "missing-data" || navigation?.code === "invalid-json") {
     return null;
   }
-  if (navigation && (navigation.code === "timeout" || navigation.code === "network-error"
-    || navigation.code === "rate-limited" || (navigation.status !== undefined && navigation.status >= 500
-      && navigation.code === "http-error"))) {
+  if (
+    navigation &&
+    (navigation.code === "timeout" || navigation.code === "network-error" || navigation.code === "rate-limited" || (navigation.status !== undefined && navigation.status >= 500 && navigation.code === "http-error"))
+  ) {
     return navigation.retryAfter ?? null;
   }
   return undefined;
 }
 
 function retryListing(error: unknown): string | null | undefined {
-  if (error instanceof IncompleteListingError
-    || (error instanceof Error && /schema drift|listing navigation changed/.test(error.message))) {
+  if (error instanceof IncompleteListingError || (error instanceof Error && /schema drift|listing navigation changed/.test(error.message))) {
     return null;
   }
   return retryDetail(error);
@@ -50,15 +49,21 @@ function retryListing(error: unknown): string | null | undefined {
 
 function blocksSource(error: unknown): boolean {
   const navigation = navigationError(error);
-  return error instanceof RequestBudgetError || navigation?.code === "challenge" || navigation?.code === "access-denied"
-    || navigation?.code === "rate-limited" || navigation?.code === "unexpected-origin"
-    || navigation?.code === "navigation-error"
-    || (navigation?.retryAfter !== undefined && retryDetail(error) !== undefined);
+  return (
+    error instanceof RequestBudgetError ||
+    navigation?.code === "access-denied" ||
+    navigation?.code === "rate-limited" ||
+    navigation?.code === "unexpected-origin" ||
+    navigation?.code === "navigation-error" ||
+    (navigation?.retryAfter !== undefined && retryDetail(error) !== undefined)
+  );
 }
 
 export function validateBrowserLimits(options: CollectionRunOptions & { maxPages?: number; maxNavigations?: number }): void {
   for (const [name, value] of Object.entries({
-    limit: options.limit, maxPages: options.maxPages, maxNavigations: options.maxNavigations,
+    limit: options.limit,
+    maxPages: options.maxPages,
+    maxNavigations: options.maxNavigations,
   })) {
     if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) {
       throw new RangeError(`${name} must be a positive safe integer.`);
@@ -82,19 +87,22 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
   try {
     for (let pageNumber = 1; maxPages === undefined || pageNumber <= maxPages; pageNumber++) {
       let sawEmpty = false;
-      const listing = await retryRequest(async () => {
-        useRequest();
-        const page = await options.fetchListing(pageNumber);
-        if (page.offers.length === 0 && page.last && page.issues.length === 0 && pageNumber > 1 && !sawEmpty) {
-          sawEmpty = true;
-          throw new IncompleteListingError(`Confirming empty listing page ${pageNumber}.`);
-        }
-        if ((!page.last || page.issues.length > 0 || page.offers.length > 0)
-          && !page.offers.some(({ externalId }) => !discovered.has(externalId))) {
-          throw new IncompleteListingError(`Listing page ${pageNumber} returned no new offer IDs. ${page.issues.join(" ")}`.trim());
-        }
-        return page;
-      }, retryListing, signal);
+      const listing = await retryRequest(
+        async () => {
+          useRequest();
+          const page = await options.fetchListing(pageNumber);
+          if (page.offers.length === 0 && page.last && page.issues.length === 0 && pageNumber > 1 && !sawEmpty) {
+            sawEmpty = true;
+            throw new IncompleteListingError(`Confirming empty listing page ${pageNumber}.`);
+          }
+          if ((!page.last || page.issues.length > 0 || page.offers.length > 0) && !page.offers.some(({ externalId }) => !discovered.has(externalId))) {
+            throw new IncompleteListingError(`Listing page ${pageNumber} returned no new offer IDs. ${page.issues.join(" ")}`.trim());
+          }
+          return page;
+        },
+        retryListing,
+        signal,
+      );
 
       for (const issue of listing.issues) {
         summary.failed++;
@@ -112,10 +120,14 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
         } else {
           let record: T;
           try {
-            record = await retryRequest(() => {
-              useRequest();
-              return options.fetchDetail(offer);
-            }, retryDetail, signal);
+            record = await retryRequest(
+              () => {
+                useRequest();
+                return options.fetchDetail(offer);
+              },
+              retryDetail,
+              signal,
+            );
           } catch (error) {
             signal?.throwIfAborted();
             summary.failed++;
@@ -157,8 +169,7 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
     flush();
   }
 
-  if (reachedEnd && summary.failed === 0 && limit === undefined && maxPages === undefined
-    && maxNavigations === undefined && !options.hasListingFilters) {
+  if (reachedEnd && summary.failed === 0 && limit === undefined && maxPages === undefined && maxNavigations === undefined && !options.hasListingFilters) {
     signal?.throwIfAborted();
     summary.markedInactive = repository.markMissingAsInactive(source, [...discovered]);
   }
