@@ -23,6 +23,8 @@ The target is full collection from each supported source, with offers saved in `
   - Implemented `collect` for a selected division, with filters, sequential pagination, deduplication, and optional offer and request caps. Typecheck and lint passed.
   - The approved one-request inspection returned five `IT` / `Developer` offers, saved locally in `data/offers.db`. Each had an HTML description and a primary salary object. `secondarySalary` was absent from all five. This sample did not exercise another page or division.
 - [ ] P01 — The Protocol second. Check for an authorized listing route. If available, use it to discover offers and save the permitted list and detail JSON for inspection. If listing access remains blocked, record the blocker and proceed to Just Join IT after review.
+  - Added Playwright-based SSR extraction for accessible pages, listing pagination, and SQLite delta checking. The payload layout and offer schema still need confirmation from authorized listing and detail samples. Live verification is pending.
+  - Installed Playwright 1.65.1 with the frozen lockfile. Typecheck, lint, and a collector import check passed on Node 22.17.0. An in-memory SQLite inspection confirmed migration of an existing row, deactivation, and reactivation using synthetic records. A separately approved live run is pending.
 - [ ] J00 — Just Join IT third. Discover offer links from a list page and save the list and detail JSON-LD locally. Inspect the original JobPosting fields, including descriptions and compensation.
 
 ## Contract and collection tools
