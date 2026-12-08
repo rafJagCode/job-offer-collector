@@ -1,0 +1,130 @@
+import {
+  blockPageResources,
+  fetchNextData,
+  openPlaywrightSession,
+  pauseBetweenRequests,
+  PlaywrightNavigationError,
+} from "../../playwright/index.ts";
+import { parseTheProtocolDetail, parseTheProtocolListing } from "../../schemas/theprotocol/theprotocol.schema.ts";
+import type { TheProtocolPayloadLayout } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
+import type {
+  TheProtocolOfferLink,
+  TheProtocolScraper,
+  TheProtocolScraperOptions,
+} from "./theprotocol.scraper.types.ts";
+
+const ORIGIN = "https://theprotocol.it";
+const LISTING_PATH = "/praca";
+const DETAIL_PATH = /^\/szczegoly\/praca\/[^/]+,oferta,([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})\/?$/i;
+const REQUEST_DELAY_MS = 750;
+
+export class TheProtocolDetailUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TheProtocolDetailUnavailableError";
+  }
+}
+
+function readOfferLink(input: string): TheProtocolOfferLink {
+  const url = URL.parse(input, ORIGIN);
+  const externalId = url && DETAIL_PATH.exec(url.pathname)?.[1]?.toLowerCase();
+  if (!url || url.origin !== ORIGIN || url.username || url.password || !externalId) {
+    throw new Error("The Protocol schema drift: expected a same-origin offer URL with a UUID.");
+  }
+  url.searchParams.delete("s");
+  url.searchParams.delete("searchId");
+  url.hash = "";
+  return { externalId, url: url.href };
+}
+
+function resolveListingUrl(input: string | undefined): URL {
+  const url = URL.parse(input ?? LISTING_PATH, ORIGIN);
+  if (!url || url.origin !== ORIGIN || url.pathname !== LISTING_PATH || url.username || url.password) {
+    throw new Error("Expected a The Protocol /praca listing URL.");
+  }
+  if (url.searchParams.has("pageNumber")) {
+    throw new Error("The Protocol listing URL must leave pagination to the collector.");
+  }
+  url.hash = "";
+  return url;
+}
+
+export async function openTheProtocolScraper(
+  layout: TheProtocolPayloadLayout,
+  listingUrl: string | undefined,
+  options: TheProtocolScraperOptions = {},
+): Promise<TheProtocolScraper> {
+  const baseListing = resolveListingUrl(listingUrl);
+  const session = await openPlaywrightSession({ locale: "pl-PL", ...options.browser, javaScriptEnabled: false });
+  const { page } = session;
+  try {
+    await blockPageResources(page, ["google-analytics.com", "googletagmanager.com", "doubleclick.net"]);
+  } catch (error) {
+    await session.close().catch(() => undefined);
+    throw error;
+  }
+
+  let firstNavigation = true;
+  async function readNextData(url: URL): Promise<unknown> {
+    if (!firstNavigation) {
+      await pauseBetweenRequests(REQUEST_DELAY_MS);
+    }
+    firstNavigation = false;
+    try {
+      return await fetchNextData(page, url, options.navigation);
+    } catch (error) {
+      if (error instanceof PlaywrightNavigationError && (error.code === "missing-data" || error.code === "invalid-json")) {
+        throw new Error(`The Protocol schema drift: ${error.message}`, { cause: error });
+      }
+      throw error;
+    }
+  }
+
+  return {
+    hasListingFilters: baseListing.searchParams.size > 0,
+    async fetchListing(pageNumber) {
+      const url = new URL(baseListing);
+      if (pageNumber > 1) {
+        url.searchParams.set("pageNumber", String(pageNumber));
+      }
+      const payload = await readNextData(url);
+      const loaded = new URL(page.url());
+      // Compare parsed parameters to allow harmless differences in query encoding or ordering.
+      loaded.searchParams.sort();
+      url.searchParams.sort();
+      if (loaded.origin !== ORIGIN || loaded.pathname !== LISTING_PATH
+        || loaded.searchParams.toString() !== url.searchParams.toString()) {
+        throw new Error("The Protocol listing navigation changed the requested scope.");
+      }
+      const listing = parseTheProtocolListing(payload, layout.listing);
+      return {
+        pageNumber: listing.pageNumber,
+        totalPages: listing.totalPages,
+        offers: listing.offerUrls.map(readOfferLink),
+      };
+    },
+    async fetchDetail(offer) {
+      const expected = readOfferLink(offer.url);
+      if (expected.externalId !== offer.externalId) {
+        throw new Error("The Protocol offer URL does not match the requested ID.");
+      }
+      let payload: unknown;
+      try {
+        payload = await readNextData(new URL(expected.url));
+      } catch (error) {
+        if (error instanceof PlaywrightNavigationError && (
+          error.code === "timeout" || (error.code === "http-error" && error.status !== undefined
+            && (error.status === 404 || error.status === 410 || error.status >= 500))
+        )) {
+          throw new TheProtocolDetailUnavailableError(error.message);
+        }
+        throw error;
+      }
+      if (readOfferLink(page.url()).externalId !== expected.externalId) {
+        throw new Error("The Protocol schema drift: detail navigation returned a different offer ID.");
+      }
+      return parseTheProtocolDetail(payload, layout.detail);
+    },
+    close: () => session.close(),
+  };
+}
