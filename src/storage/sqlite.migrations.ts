@@ -20,6 +20,15 @@ export const sqliteMigrations: readonly SqliteMigration[] = [
       }
     },
   },
+  {
+    version: 2,
+    up(database) {
+      database.exec(`
+        ALTER TABLE theprotocol_offers
+        ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1));
+      `);
+    },
+  },
 ];
 
 function readSchemaVersion(database: DatabaseSync, latestVersion: number): number {
