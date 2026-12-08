@@ -14,6 +14,7 @@ export interface JustJoinOfferLink {
 export interface JustJoinListingPage {
   offers: JustJoinOfferLink[];
   payload: JustJoinCollectionPage;
+  issues: string[];
 }
 
 export interface JustJoinScraper {

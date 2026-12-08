@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   blockPageResources,
   fetchJsonLdScripts,
@@ -8,6 +9,7 @@ import {
 import {
   justJoinCollectionPageSchema,
   justJoinJobPostingSchema,
+  justJoinListItemSchema,
   parseJustJoinPayload,
 } from "../../schemas/justjoin/justjoin.schema.ts";
 import type { JustJoinOfferLink, JustJoinScraper, JustJoinScraperOptions } from "./justjoin.scraper.types.ts";
@@ -16,12 +18,16 @@ const ORIGIN = "https://justjoin.it";
 const DEFAULT_LISTING_PATH = "/job-offers/all-locations";
 const LISTING_PATH = /^\/job-offers\/[^/]+(?:\/[^/]+)*\/?$/;
 const DETAIL_PATH = /^\/job-offer\/([^/]+)\/?$/;
-const MIN_REQUEST_DELAY_MS = 750;
-const REQUEST_DELAY_JITTER_MS = 500;
+const MIN_REQUEST_DELAY_MS = 1_500;
+const REQUEST_DELAY_JITTER_MS = 2_000;
+
+const collectionWrapperSchema = justJoinCollectionPageSchema.extend({
+  mainEntity: justJoinCollectionPageSchema.shape.mainEntity.extend({ itemListElement: z.array(z.unknown()) }),
+});
 
 export class JustJoinDetailUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "JustJoinDetailUnavailableError";
   }
 }
@@ -91,7 +97,8 @@ export async function openJustJoinScraper(
   options: JustJoinScraperOptions = {},
 ): Promise<JustJoinScraper> {
   const baseListing = resolveListingUrl(baseUrl);
-  const session = await openPlaywrightSession({ locale: "pl-PL", ...options.browser, javaScriptEnabled: false });
+  const signal = options.navigation?.signal;
+  const session = await openPlaywrightSession({ locale: "pl-PL", ...options.browser, javaScriptEnabled: false }, signal);
   const { page } = session;
   try {
     await blockPageResources(page, "document-only");
@@ -104,7 +111,7 @@ export async function openJustJoinScraper(
   async function fetchScripts(url: URL): Promise<string[]> {
     if (!firstNavigation) {
       const jitter = Math.floor(Math.random() * (REQUEST_DELAY_JITTER_MS + 1));
-      await pauseBetweenRequests(MIN_REQUEST_DELAY_MS + jitter);
+      await pauseBetweenRequests(MIN_REQUEST_DELAY_MS + jitter, signal);
     }
     firstNavigation = false;
     return fetchJsonLdScripts(page, url, options.navigation);
@@ -137,8 +144,28 @@ export async function openJustJoinScraper(
       if (matches.length !== 1) {
         throw new Error("Just Join IT schema drift: expected one valid CollectionPage JSON-LD node.");
       }
-      const payload = parseJustJoinPayload(justJoinCollectionPageSchema, matches[0], "CollectionPage");
-      return { payload, offers: payload.mainEntity.itemListElement.map(({ url }) => readOfferLink(url)) };
+      const wrapper = parseJustJoinPayload(collectionWrapperSchema, matches[0], "CollectionPage");
+      const offers: JustJoinOfferLink[] = [];
+      const issues: string[] = [];
+      const itemListElement = wrapper.mainEntity.itemListElement.flatMap((item, index) => {
+        const parsed = justJoinListItemSchema.safeParse(item);
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0]?.path.join(".") || "item";
+          issues.push(`Invalid listing offer at position ${index + 1} (${issue}).`);
+          return [];
+        }
+        try {
+          offers.push(readOfferLink(parsed.data.url));
+          return [parsed.data];
+        } catch {
+          issues.push(`Invalid offer URL at listing position ${index + 1}.`);
+          return [];
+        }
+      });
+      const payload = parseJustJoinPayload(justJoinCollectionPageSchema, {
+        ...wrapper, mainEntity: { ...wrapper.mainEntity, itemListElement },
+      }, "CollectionPage");
+      return { payload, offers, issues };
     },
     async fetchDetail(offer) {
       let scripts: string[];
@@ -149,16 +176,19 @@ export async function openJustJoinScraper(
           error.code === "timeout" || (error.code === "http-error" && error.status !== undefined
             && (error.status === 404 || error.status === 410 || error.status >= 500))
         )) {
-          throw new JustJoinDetailUnavailableError(error.message);
+          throw new JustJoinDetailUnavailableError(error.message, { cause: error });
         }
         throw error;
       }
 
       const { matches, malformed } = readJsonLd(scripts, "JobPosting");
       if (matches.length === 0) {
-        throw new JustJoinDetailUnavailableError(malformed
+        const message = malformed
           ? "Unable to parse JobPosting JSON-LD."
-          : "JobPosting JSON-LD is missing.");
+          : "JobPosting JSON-LD is missing.";
+        throw new JustJoinDetailUnavailableError(message, {
+          cause: new PlaywrightNavigationError(malformed ? "invalid-json" : "missing-data", message),
+        });
       }
       if (matches.length !== 1 || readOfferLink(page.url()).externalId !== offer.externalId) {
         throw new Error("Just Join IT schema drift: expected one JobPosting for the requested offer.");

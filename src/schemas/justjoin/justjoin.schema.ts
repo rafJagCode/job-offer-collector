@@ -3,7 +3,7 @@ import { z } from "zod";
 const jsonValueSchema = z.json();
 const nonemptyText = z.string().refine((value) => value.trim().length > 0, "Expected nonempty text.");
 
-const listItemSchema = z.object({
+export const justJoinListItemSchema = z.object({
   "@type": z.literal("ListItem"),
   url: nonemptyText,
 }).catchall(jsonValueSchema);
@@ -13,7 +13,7 @@ export const justJoinCollectionPageSchema = z.object({
   mainEntity: z.object({
     "@type": z.literal("ItemList"),
     numberOfItems: z.int().nonnegative().optional(),
-    itemListElement: z.array(listItemSchema),
+    itemListElement: z.array(justJoinListItemSchema),
   }).catchall(jsonValueSchema),
 }).catchall(jsonValueSchema);
 
