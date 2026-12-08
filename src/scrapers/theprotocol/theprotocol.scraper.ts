@@ -17,11 +17,12 @@ import type {
 const ORIGIN = "https://theprotocol.it";
 const LISTING_PATH = "/praca";
 const DETAIL_PATH = /^\/szczegoly\/praca\/[^/]+,oferta,([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})\/?$/i;
-const REQUEST_DELAY_MS = 750;
+const MIN_REQUEST_DELAY_MS = 1_500;
+const REQUEST_DELAY_JITTER_MS = 2_000;
 
 export class TheProtocolDetailUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "TheProtocolDetailUnavailableError";
   }
 }
@@ -90,7 +91,7 @@ export async function fetchTheProtocolDetailPayload(
       error.code === "timeout" || (error.code === "http-error" && error.status !== undefined
         && (error.status === 404 || error.status === 410 || error.status >= 500))
     )) {
-      throw new TheProtocolDetailUnavailableError(error.message);
+      throw new TheProtocolDetailUnavailableError(error.message, { cause: error });
     }
     throw error;
   }
@@ -106,10 +107,11 @@ export async function openTheProtocolScraper(
   options: TheProtocolScraperOptions = {},
 ): Promise<TheProtocolScraper> {
   const baseListing = resolveListingUrl(listingUrl);
-  const session = await openPlaywrightSession({ locale: "pl-PL", ...options.browser, javaScriptEnabled: false });
+  const signal = options.navigation?.signal;
+  const session = await openPlaywrightSession({ locale: "pl-PL", ...options.browser, javaScriptEnabled: false }, signal);
   const { page } = session;
   try {
-    await blockPageResources(page, ["google-analytics.com", "googletagmanager.com", "doubleclick.net"]);
+    await blockPageResources(page, "document-only");
   } catch (error) {
     await session.close().catch(() => undefined);
     throw error;
@@ -118,7 +120,7 @@ export async function openTheProtocolScraper(
   let firstNavigation = true;
   async function paceNavigation(): Promise<void> {
     if (!firstNavigation) {
-      await pauseBetweenRequests(REQUEST_DELAY_MS);
+      await pauseBetweenRequests(MIN_REQUEST_DELAY_MS + Math.floor(Math.random() * (REQUEST_DELAY_JITTER_MS + 1)), signal);
     }
     firstNavigation = false;
   }
@@ -141,10 +143,19 @@ export async function openTheProtocolScraper(
         throw new Error("The Protocol listing navigation changed the requested scope.");
       }
       const listing = parseTheProtocolListing(payload, layout.listing);
+      const issues: string[] = [];
+      const offers = listing.offerUrls.flatMap((value, index) => {
+        const link = typeof value === "string" ? parseTheProtocolOfferLink(value) : null;
+        if (!link) {
+          issues.push(`Invalid offer URL at listing position ${index + 1}.`);
+        }
+        return link ? [link] : [];
+      });
       return {
         pageNumber: listing.pageNumber,
         totalPages: listing.totalPages,
-        offers: listing.offerUrls.map(readOfferLink),
+        offers,
+        issues,
       };
     },
     async fetchDetail(offer) {

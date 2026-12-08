@@ -17,7 +17,7 @@ const nextDataSchema = z.object({
 const listingSchema = z.object({
   pageNumber: z.int().positive(),
   totalPages: z.int().nonnegative(),
-  offerUrls: z.array(z.string().trim().min(1)),
+  offerUrls: z.array(z.unknown()),
 });
 
 function parsePayload<T>(schema: z.ZodType<T>, value: unknown, label: string): T {

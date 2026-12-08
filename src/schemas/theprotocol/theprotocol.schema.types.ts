@@ -21,5 +21,5 @@ export interface TheProtocolPayloadLayout {
 export interface TheProtocolListingPayload {
   pageNumber: number;
   totalPages: number;
-  offerUrls: string[];
+  offerUrls: unknown[];
 }

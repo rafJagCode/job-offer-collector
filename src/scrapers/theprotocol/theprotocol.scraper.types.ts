@@ -15,6 +15,7 @@ export interface TheProtocolListingPage {
   offers: TheProtocolOfferLink[];
   pageNumber: number;
   totalPages: number;
+  issues: string[];
 }
 
 export interface TheProtocolScraper {
