@@ -8,7 +8,7 @@
   },
   "packageManager": "pnpm@10.34.9",
   "scripts": {
-    "collect": "node --experimental-strip-types src/collect.ts",
+    "collect": "node --experimental-strip-types src/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run --dir tests"
