@@ -2,7 +2,7 @@ import type { PlaywrightBrowserOptions, PlaywrightNavigationOptions } from "../.
 import type { TheProtocolOfferDetail } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
 
 export interface TheProtocolScraperOptions {
-  browser?: Pick<PlaywrightBrowserOptions, "headless" | "viewport" | "locale">;
+  browser?: Pick<PlaywrightBrowserOptions, "viewport" | "locale">;
   navigation?: PlaywrightNavigationOptions;
 }
 
