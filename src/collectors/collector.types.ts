@@ -1,4 +1,4 @@
-import type { OfferRepository } from "../storage/index.ts";
+import type { JobSource, UnifiedOffer } from "../schemas/unified/unified-offer.schema.types.ts";
 
 export interface CollectionSummary {
   discovered: number;
@@ -15,4 +15,8 @@ export interface CollectionRunOptions {
   signal?: AbortSignal;
 }
 
-export type CollectionRepository = Pick<OfferRepository, "findActiveExternalIds" | "upsertMany" | "markMissingAsInactive">;
+export interface CollectionRepository {
+  findActiveExternalIds(source: JobSource): Promise<string[]>;
+  upsertMany(offers: UnifiedOffer[]): Promise<number>;
+  markMissingAsInactive(source: JobSource, activeExternalIds: string[]): Promise<number>;
+}

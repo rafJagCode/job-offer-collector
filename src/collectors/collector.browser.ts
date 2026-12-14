@@ -74,13 +74,14 @@ export function validateBrowserLimits(options: CollectionRunOptions & { maxPages
 export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Promise<void> {
   const { source, repository, summary, signal, limit, maxPages, maxNavigations } = options;
   const useRequest = createRequestBudget(maxNavigations);
-  const active = new Set(repository.findActiveExternalIds(source));
+  const active = new Set(await repository.findActiveExternalIds(source));
   const discovered = new Set<string>();
   const batch: UnifiedOffer[] = [];
   let reachedEnd = false;
-  const flush = () => {
+  const flush = async () => {
     if (batch.length > 0) {
-      summary.upserted += repository.upsertMany(batch.splice(0));
+      const pending = batch.splice(0);
+      summary.upserted += await repository.upsertMany(pending);
     }
   };
 
@@ -151,14 +152,14 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
           summary.failed += 1 - normalized.length;
           batch.push(...normalized);
           if (batch.length >= 20) {
-            flush();
+            await flush();
           }
         }
         if (limit !== undefined && discovered.size >= limit) {
           return;
         }
       }
-      flush();
+      await flush();
       console.log(`[${source}] Listing page ${pageNumber}: ${summary.discovered} discovered, ${summary.upserted} saved.`);
       if (listing.last) {
         reachedEnd = true;
@@ -166,11 +167,11 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
       }
     }
   } finally {
-    flush();
+    await flush();
   }
 
   if (reachedEnd && summary.failed === 0 && limit === undefined && maxPages === undefined && maxNavigations === undefined && !options.hasListingFilters) {
     signal?.throwIfAborted();
-    summary.markedInactive = repository.markMissingAsInactive(source, [...discovered]);
+    summary.markedInactive = await repository.markMissingAsInactive(source, [...discovered]);
   }
 }

@@ -1,4 +1,3 @@
-import type { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { collect as collectJustJoin } from "./collectors/justjoin/justjoin.collector.ts";
 import { createRequestBudget, createRequestPacer, IncompleteListingError } from "./collectors/collector.requests.ts";
@@ -9,7 +8,7 @@ import { collect as collectTheProtocol } from "./collectors/theprotocol/theproto
 import { normalizeSolidJobsOffers } from "./normalizers/index.ts";
 import { JobSourceSchema } from "./schemas/unified/unified-offer.schema.ts";
 import type { JobSource } from "./schemas/unified/unified-offer.schema.types.ts";
-import { closeDatabase, createDatabase, OfferRepository } from "./storage/index.ts";
+import { createSupabaseClient, OfferRepository } from "./storage/index.ts";
 
 const sources = ["solidjobs", "justjoin", "theprotocol"] as const;
 const divisions: readonly SolidJobsDivision[] = [
@@ -26,31 +25,6 @@ function positiveInteger(value: string | undefined, flag: string): number | unde
     throw new Error(`${flag} must be a positive integer.`);
   }
   return parsed;
-}
-
-function withReconciliationGuard(database: DatabaseSync, repository: OfferRepository): CollectionRepository {
-  const changeToken = database.prepare("PRAGMA data_version");
-  const start = changeToken.get()?.data_version;
-  return {
-    upsertMany: (offers) => repository.upsertMany(offers),
-    findActiveExternalIds: (source) => repository.findActiveExternalIds(source),
-    markMissingAsInactive(source, activeIds) {
-      database.exec("BEGIN IMMEDIATE");
-      try {
-        if (typeof start !== "number" || changeToken.get()?.data_version !== start) {
-          throw new Error("SQLite changed on another connection during collection. Reconciliation was skipped.");
-        }
-        const changed = repository.markMissingAsInactive(source, activeIds);
-        database.exec("COMMIT");
-        return changed;
-      } catch (error) {
-        if (database.isTransaction) {
-          database.exec("ROLLBACK");
-        }
-        throw error;
-      }
-    },
-  };
 }
 
 async function collectAllDivisions(
@@ -80,11 +54,11 @@ async function collectAllDivisions(
           useRequest();
           await pace();
         },
-        onBatch(batch) {
+        async onBatch(batch) {
           const normalized = normalizeSolidJobsOffers(batch);
           summary.normalized += normalized.length;
           summary.failed += batch.length - normalized.length;
-          summary.upserted += repository.upsertMany(normalized);
+          summary.upserted += await repository.upsertMany(normalized);
           console.log(`[solidjobs] ${division}: ${summary.discovered} discovered, ${summary.upserted} saved.`);
         },
       });
@@ -127,7 +101,6 @@ async function main(): Promise<void> {
   const selected: readonly JobSource[] = source?.success ? [source.data] : sources;
   const limit = positiveInteger(values.limit, "--limit");
   const maxRequests = positiveInteger(values["max-requests"], "--max-requests");
-  const campaign = values.campaign ?? process.env.SOLIDJOBS_CAMPAIGN ?? "job-offer-collector";
   const controller = new AbortController();
   const { signal } = controller;
   const runOptions = { signal, ...(limit !== undefined && { limit }) };
@@ -140,7 +113,7 @@ async function main(): Promise<void> {
   const stop = (name: "SIGINT" | "SIGTERM") => {
     if (!signal.aborted) {
       process.exitCode = name === "SIGINT" ? 130 : 143;
-      console.warn(`Received ${name}. Closing the current source and database.`);
+      console.warn(`Received ${name}. Stopping collection.`);
       controller.abort();
     }
   };
@@ -149,34 +122,29 @@ async function main(): Promise<void> {
   process.on("SIGINT", onInterrupt);
   process.on("SIGTERM", onTerminate);
   try {
-    const database = createDatabase();
-    try {
-      const repository = new OfferRepository(database);
-      for (const report of reports) {
-        if (signal.aborted) {
-          break;
+    const repository = new OfferRepository(createSupabaseClient());
+    const campaign = values.campaign ?? process.env.SOLIDJOBS_CAMPAIGN ?? "job-offer-collector";
+    for (const report of reports) {
+      if (signal.aborted) {
+        break;
+      }
+      const { name, stats } = report;
+      console.log(`[${name}] Starting collection.`);
+      try {
+        if (name === "solidjobs") {
+          await collectAllDivisions(runOptions, campaign, maxRequests, repository, stats);
+        } else if (name === "justjoin") {
+          await collectJustJoin(browserOptions, repository, stats);
+        } else {
+          await collectTheProtocol(browserOptions, repository, stats);
         }
-        const { name, stats } = report;
-        console.log(`[${name}] Starting collection.`);
-        try {
-          const storage = withReconciliationGuard(database, repository);
-          if (name === "solidjobs") {
-            await collectAllDivisions(runOptions, campaign, maxRequests, storage, stats);
-          } else if (name === "justjoin") {
-            await collectJustJoin(browserOptions, storage, stats);
-          } else {
-            await collectTheProtocol(browserOptions, storage, stats);
-          }
-          report.status = signal.aborted ? "interrupted" : stats.failed > 0 ? "partial" : "complete";
-        } catch (error) {
-          report.status = signal.aborted ? "interrupted" : stats.discovered > 0 ? "partial" : "failed";
-          if (!signal.aborted) {
-            console.warn(`[${name}] ${error instanceof Error ? error.message : "Collection failed."}`);
-          }
+        report.status = signal.aborted ? "interrupted" : stats.failed > 0 ? "partial" : "complete";
+      } catch (error) {
+        report.status = signal.aborted ? "interrupted" : stats.discovered > 0 ? "partial" : "failed";
+        if (!signal.aborted) {
+          console.warn(`[${name}] ${error instanceof Error ? error.message : "Collection failed."}`);
         }
       }
-    } finally {
-      closeDatabase(database);
     }
   } finally {
     process.off("SIGINT", onInterrupt);
