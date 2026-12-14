@@ -31,7 +31,7 @@ export class TheProtocolDetailUnavailableError extends Error {
   }
 }
 
-export function parseTheProtocolOfferLink(input: string): TheProtocolOfferLink | null {
+function parseTheProtocolOfferLink(input: string): TheProtocolOfferLink | null {
   const url = URL.parse(input.trim(), ORIGIN);
   if (!url || url.origin !== ORIGIN || url.username || url.password) {
     return null;
@@ -84,7 +84,7 @@ async function readNextData(
   }
 }
 
-export async function fetchTheProtocolDetailPayload(
+async function fetchTheProtocolDetailPayload(
   page: PlaywrightSession["page"],
   offer: TheProtocolOfferLink,
   options?: PlaywrightNavigationOptions,

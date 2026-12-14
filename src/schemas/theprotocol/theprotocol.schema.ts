@@ -87,7 +87,7 @@ function parsePayload<T>(schema: z.ZodType<T>, value: unknown, label: string): T
   return result.data;
 }
 
-export function readTheProtocolPageProps(payload: unknown, label: string): TheProtocolOfferPayload {
+function readTheProtocolPageProps(payload: unknown, label: string): TheProtocolOfferPayload {
   return parsePayload(nextDataSchema, payload, label).props.pageProps;
 }
 
