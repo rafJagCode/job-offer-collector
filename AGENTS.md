@@ -1,10 +1,33 @@
 # Agent instructions
 
-- Read README.md, docs/TODO.md and relevant docs before changing code. Inspect git status and preserve user changes.
-- Work on exactly one explicitly approved task. If none is specified, propose the next unblocked task and wait. Do not initialize the project during discovery.
-- Before implementation summarize objective, files, tests and unresolved decisions. Keep changes small and coherent. Do not install dependencies without approval.
-- Use English for code, CLI and documentation. TypeScript strict; no explicit any, unsafe casts or suppression. Parse external data as unknown with Zod; keep source DTOs separate from normalized contracts.
-- Do not invent provider fields, endpoint behavior, permissions or test results. Label hypotheses and synthetic fixtures. Stop on schema drift and report it.
-- No real network calls in automated tests. Live smoke tests need explicit approval and a bounded request budget. Do not publish real listings or raw data without permission.
-- Store collected offers locally in SQLite at `data/offers.db`. Keep AI, a frontend, scheduling, and checkpoint/resume outside the collector. No dependency on AI Job Matcher. Do not generate its 40 mocks in this repo.
-- Skip writing and running automated tests for now. Use typecheck and lint for code changes. Report actual results, files changed, blockers and next task. Mark Review: ready only when acceptance evidence exists. Only check off a task after explicit human acceptance. Do not commit, push or deploy without approval.
+## Workflow & scope
+
+- Read `AGENTS.md`, `PROJECT.md`, and `README.md` before changing any code. Inspect `git status` and preserve user changes.
+- Work on one small, explicitly approved task at a time. If no task is specified, propose the next logical task and wait for confirmation.
+- Before editing code, summarize the objective, files to modify, verification steps, and any open decisions.
+- Do not install dependencies, commit, push, or deploy without explicit user approval.
+
+## Language & TypeScript rules
+
+- Use English for all code, CLI messages, and documentation.
+- Keep TypeScript strict: no explicit `any`, no unsafe type assertions, and no `@ts-expect-error` or lint/type suppression comments.
+- Parse all external provider payloads as `unknown` using Zod schemas. Keep source-specific DTOs separate from the unified normalized offer contract.
+
+## Architecture & database rules
+
+- The target database schema (`public.offers` on Supabase, shared with `AI Job Matcher`) is fixed and must not be changed without explicit approval.
+- Fetch raw offers in memory, validate and normalize them, and persist ONLY normalized offers. Do not reintroduce raw payload tables or legacy raw repositories.
+- The target persistence layer is direct Supabase integration via `@supabase/supabase-js` (replacing local SQLite).
+
+## Scraping & network rules
+
+- `theprotocol` requires non-headless browser mode (`headless: false`). Other browser sources (`justjoin`) do not require a visible window.
+- Do not add or keep challenge-detection abort mechanisms (do not stop collection runs based on Cloudflare or challenge heuristics).
+- Preserve sequential request pacing, `--limit` and `--max-requests` budgets, request timeouts, and transient retry/backoff logic.
+- Live scraping runs require explicit user approval and a bounded scope (`--limit` / `--max-requests`). Never publish real listings or raw scraped payloads.
+
+## Verification & honesty
+
+- Automated Vitest tests are deferred until the codebase cleanup and Supabase migration are complete. Until then, verify code changes with `corepack pnpm run typecheck` and `corepack pnpm run lint`.
+- No real network calls in automated tests.
+- Never invent provider fields, endpoint behavior, permissions, or command outputs. Report actual changed files, check results, blockers, and the proposed next step.

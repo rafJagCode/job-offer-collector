@@ -1,44 +1,56 @@
 # Job Offer Collector
 
-A standalone TypeScript CLI for personal use. It collects offers from supported sources and writes normalized offers to local SQLite storage at `data/offers.db`.
+A standalone TypeScript CLI that collects job offers from Polish job boards, normalizes them into a unified format, and stores them for **AI Job Matcher**.
 
-## Scope
+## Purpose & supported sources
 
-- Inspect saved offer samples from SOLID.Jobs first, The Protocol second if an authorized listing route is available, and Just Join IT third.
-- Follow all listing pages and fetch details where needed. For inspection, run the same collector with an optional offer limit.
-- Keep saved samples and normalized offers local. A versioned JobImport export is planned. Keep real offers out of Git.
-- No UI, LLM, scoring, scheduling, persistent cache, checkpoint/resume engine, or deployment.
-- No Fluff Jobs is out of scope.
+The collector traverses listing pages sequentially, fetches offer detail pages where required, validates provider payloads with Zod, and normalizes offers into the shared `public.offers` schema.
 
-AI Job Matcher is a separate repository developed against synthetic mocks, not a runtime dependency on this collector. The collector supplies evidence about the contract and optionally real import files later.
+Supported sources:
 
-## Development
+- **SOLID.Jobs (`solidjobs`)** — public offers JSON API across divisions.
+- **Just Join IT (`justjoin`)** — Playwright scraper reading listing and detail JSON-LD.
+- **The Protocol (`theprotocol`)** — Playwright SSR (`__NEXT_DATA__`) scraper running in a visible Chrome window (`headless: false`).
 
-Read [AGENTS.md](AGENTS.md) and the [implementation checklist](docs/TODO.md). The project documents cover [architecture](docs/ARCHITECTURE.md), [collection behavior](docs/COLLECTORS.md), the [V1 contract](docs/DATA_MODEL.md), [source evidence and permissions](docs/DATA_SOURCES.md), and [testing](docs/TESTING.md).
+> **Current status:** The codebase is transitioning from local SQLite persistence (`data/offers.db`) to direct **Supabase (`public.offers`)** persistence using `@supabase/supabase-js`. See `PROJECT.md` for the target architecture and cleanup roadmap.
 
-### Verify the bootstrap
+## Prerequisites
 
-From the repository root, use Node.js 22.17 or later in the 22.x line and Corepack. Corepack selects the pnpm version pinned in `package.json`.
+- **Node.js** `22.17.0+` (or `24.x` / `26.x`)
+- **Corepack / pnpm** (`10.34.9`, configured via `package.json`)
+- **Google Chrome** installed locally (required for `justjoin` and `theprotocol` browser collection)
 
-```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm run typecheck
-corepack pnpm run lint
-```
+## Setup & checks
 
-Automated tests are deferred for now. Typecheck and lint remain available.
+1. Install dependencies using Corepack from the repository root:
+   - `corepack pnpm install --frozen-lockfile`
+2. Verify TypeScript types and ESLint rules:
+   - `corepack pnpm run typecheck`
+   - `corepack pnpm run lint`
 
-### Collect offers
+Automated Vitest tests are currently paused during codebase cleanup and will be enabled once the Supabase migration and normalizer audit are complete.
 
-```sh
-pnpm collect
-pnpm collect --source=solidjobs --limit=5 --max-requests=1
-pnpm collect --source=justjoin --limit=5 --max-requests=6
-pnpm collect --source=theprotocol --limit=10 --max-requests=11
-```
+## CLI usage
 
-With no source flag, the CLI runs SOLID.Jobs, Just Join IT, and The Protocol in sequence. Use `--campaign` or `SOLIDJOBS_CAMPAIGN` to override the default SOLID.Jobs campaign identifier. Browser sources require Chrome.
+Run all sources sequentially (`solidjobs`, `justjoin`, `theprotocol`):
 
-The Protocol reads listing and pagination data directly from `/praca` and uses the standalone detail route for each offer. It reads salary ranges from the detail page’s contract data.
+- `pnpm collect`
 
-Each live run requires confirmed permitted access and separate user approval of its scope. `--max-requests` caps attempts per source, including retries. For browser sources, it counts top-level navigation attempts. Offer and request caps disable deactivation. The CLI exits with status 1 when a source fails or returns partial results, 130 on SIGINT, and 143 on SIGTERM.
+Run a single source with bounded scope for inspection:
+
+- `pnpm collect --source=solidjobs --limit=5 --max-requests=1`
+- `pnpm collect --source=justjoin --limit=5 --max-requests=6`
+- `pnpm collect --source=theprotocol --limit=10 --max-requests=11`
+
+Available flags:
+
+- `--source=<solidjobs|justjoin|theprotocol>` — run only the selected source.
+- `--limit=<number>` — stop after discovering the given number of unique offer IDs.
+- `--max-requests=<number>` — cap HTTP requests (SOLID.Jobs) or top-level browser navigations (Just Join IT / The Protocol) per source, including retries.
+- `--campaign=<identifier>` — override the SOLID.Jobs campaign identifier (can also be set via the `SOLIDJOBS_CAMPAIGN` environment variable).
+- `--help` — print CLI usage information.
+
+Lifecycle & exit behavior:
+
+- Deactivation of missing offers (`is_active = false`) runs only after a complete, uncapped, unfiltered run finishes without errors.
+- Process exit codes: `0` when all selected sources complete cleanly, `1` on partial or failed collection, `130` on `SIGINT`, and `143` on `SIGTERM`.
