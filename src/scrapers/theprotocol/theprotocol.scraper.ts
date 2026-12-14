@@ -117,7 +117,7 @@ export async function openTheProtocolScraper(
 ): Promise<TheProtocolScraper> {
   const baseListing = resolveListingUrl(listingUrl);
   const signal = options.navigation?.signal;
-  const session = await openPlaywrightSession({ locale: "pl-PL", ...options.browser, javaScriptEnabled: false }, signal);
+  const session = await openPlaywrightSession({ locale: "pl-PL", ...options.browser, javaScriptEnabled: false, headless: false }, signal);
   const { page } = session;
   try {
     await blockPageResources(page, "document-only");
