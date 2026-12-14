@@ -15,6 +15,11 @@ const divisions: readonly SolidJobsDivision[] = [
   "IT", "Engineering", "Marketing", "Sales", "HR", "Logistics", "Finances", "Other",
 ];
 type RunStatus = "not run" | "complete" | "partial" | "failed" | "interrupted";
+const dryRunRepository: CollectionRepository = {
+  findActiveExternalIds: () => Promise.resolve([]),
+  upsertMany: () => Promise.resolve(0),
+  markMissingAsInactive: () => Promise.resolve(0),
+};
 
 function positiveInteger(value: string | undefined, flag: string): number | undefined {
   if (value === undefined) {
@@ -82,15 +87,17 @@ async function main(): Promise<void> {
       limit: { type: "string" },
       campaign: { type: "string" },
       "max-requests": { type: "string" },
+      "dry-run": { type: "boolean" },
       help: { type: "boolean" },
     },
   });
   if (values.help) {
     console.log([
       "Usage: pnpm collect [--source=solidjobs|justjoin|theprotocol] [--limit=10]",
-      "                    [--campaign=identifier] [--max-requests=number]",
+      "                    [--campaign=identifier] [--max-requests=number] [--dry-run]",
       "SOLID.Jobs campaign can also be set with SOLIDJOBS_CAMPAIGN.",
       "Request caps apply per source and include retries.",
+      "Dry runs collect and normalize offers without accessing Supabase.",
     ].join("\n"));
     return;
   }
@@ -122,8 +129,11 @@ async function main(): Promise<void> {
   process.on("SIGINT", onInterrupt);
   process.on("SIGTERM", onTerminate);
   try {
-    const repository = new OfferRepository(createSupabaseClient());
+    const repository = values["dry-run"] ? dryRunRepository : new OfferRepository(createSupabaseClient());
     const campaign = values.campaign ?? process.env.SOLIDJOBS_CAMPAIGN ?? "job-offer-collector";
+    if (values["dry-run"]) {
+      console.log("Dry run enabled. Normalized offers will be discarded.");
+    }
     for (const report of reports) {
       if (signal.aborted) {
         break;
