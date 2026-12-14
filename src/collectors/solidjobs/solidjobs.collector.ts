@@ -97,7 +97,7 @@ export async function collect(options: SolidJobsCollectOptions): Promise<SolidJo
       summary.scraped += batch.length;
     }
     if (options.onBatch) {
-      options.onBatch(batch);
+      await options.onBatch(batch);
     } else {
       offers.push(...batch);
     }

@@ -30,7 +30,7 @@ export interface SolidJobsCollectOptions extends CollectionRunOptions {
   pageSize?: number;
   /** Maximum number of HTTP attempts, including retries. */
   maxRequests?: number;
-  onBatch?: (offers: SolidJobsOffer[]) => void;
+  onBatch?: (offers: SolidJobsOffer[]) => Promise<void> | void;
   beforeRequest?: () => Promise<void>;
   seenExternalIds?: Set<string>;
   summary?: CollectionSummary;
