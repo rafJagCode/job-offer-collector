@@ -29,15 +29,18 @@ export async function blockPageResources(page: Page, trackerHostsOrMode: readonl
     const request = route.request();
     const resourceType = request.resourceType();
     if (trackerHostsOrMode === "document-only") {
-      let isMainDocument = false;
-      if (resourceType === "document") {
-        try {
-          isMainDocument = request.frame() === page.mainFrame();
-        } catch {
-          // A navigation request can arrive before its frame is attached.
-        }
+      if (resourceType !== "document") {
+        await route.abort();
+        return;
       }
-      await (isMainDocument ? route.continue() : route.abort());
+      let shouldContinue: boolean;
+      try {
+        shouldContinue = request.frame() === page.mainFrame();
+      } catch {
+        // A navigation request can arrive before its frame is attached.
+        shouldContinue = request.isNavigationRequest();
+      }
+      await (shouldContinue ? route.continue() : route.abort());
       return;
     }
 
