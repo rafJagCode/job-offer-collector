@@ -18,5 +18,5 @@ export interface PlaywrightNavigationOptions {
   signal?: AbortSignal;
 }
 
-export type PlaywrightNavigationErrorCode = "access-denied" | "challenge" | "http-error" | "missing-data"
+export type PlaywrightNavigationErrorCode = "access-denied" | "http-error" | "missing-data"
   | "invalid-json" | "rate-limited" | "timeout" | "network-error" | "navigation-error" | "unexpected-origin";

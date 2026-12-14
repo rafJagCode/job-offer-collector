@@ -21,7 +21,7 @@ function retryAfter(error: unknown): string | null | undefined {
     return null;
   }
   if (error instanceof Error && "status" in error && typeof error.status === "number"
-    && "code" in error && error.code !== "challenge" && (error.status === 429 || error.status >= 500)) {
+    && (error.status === 429 || error.status >= 500)) {
     return "retryAfter" in error && typeof error.retryAfter === "string" ? error.retryAfter : null;
   }
   return undefined;

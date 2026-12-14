@@ -47,7 +47,7 @@ export interface SolidJobsOffersPage {
 }
 
 export interface SolidJobsResponseError extends Error {
-  code: "bad-request" | "access-denied" | "challenge" | "rate-limited" | "http-error";
+  code: "bad-request" | "access-denied" | "rate-limited" | "http-error";
   status: number;
   retryAfter?: string;
 }

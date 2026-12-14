@@ -77,15 +77,12 @@ export function getOffersResponseError(
   response: Pick<Response, "status" | "headers">,
 ): SolidJobsResponseError | null {
   const { status, headers } = response;
-  const challenge = headers.get("cf-mitigated") === "challenge";
-  if (status === 200 && !challenge) {
+  if (status === 200) {
     return null;
   }
 
   let code: SolidJobsResponseError["code"] = "http-error";
-  if (challenge) {
-    code = "challenge";
-  } else if (status === 401 || status === 403) {
+  if (status === 401 || status === 403) {
     code = "access-denied";
   } else if (status === 429) {
     code = "rate-limited";
