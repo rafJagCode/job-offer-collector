@@ -1,10 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { JobSource, UnifiedOffer } from "../../schemas/unified/unified-offer.schema.types.js";
 
-// The existing collectors still save provider payloads through this factory.
-export { createOfferRepository } from "./legacy-offer.repository.ts";
-export type { OfferToSave } from "./legacy-offer.repository.js";
-
 const upsertOfferSql = `
   INSERT INTO offers (
     external_id, source, url, title, company, company_logo_url, description,

@@ -1,8 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
-import { upgradeLegacyOfferTables } from "../sqlite.migrations.ts";
 
 const unifiedSchemaVersion = 1;
-const legacyUpgradeVersion = 4;
+// Databases that gained the unified offers table through the earlier upgrade are version 4.
+const upgradedUnifiedSchemaVersion = 4;
 
 const createOffersSchema = `
   CREATE TABLE offers (
@@ -47,18 +47,15 @@ function readSchemaVersion(database: DatabaseSync): number {
   if (typeof version !== "number" || !Number.isInteger(version) || version < 0) {
     throw new Error("SQLite returned an invalid schema version.");
   }
-  if (version > legacyUpgradeVersion) {
-    throw new Error(`SQLite schema version ${version} is newer than supported version ${legacyUpgradeVersion}.`);
+  if (version > upgradedUnifiedSchemaVersion) {
+    throw new Error(`SQLite schema version ${version} is newer than supported version ${upgradedUnifiedSchemaVersion}.`);
   }
   return version;
 }
 
-function hasTable(database: DatabaseSync, name: string): boolean {
-  return database.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(name) !== undefined;
-}
-
 function schemaIsCurrent(database: DatabaseSync, version: number): boolean {
-  return (version === unifiedSchemaVersion || version === legacyUpgradeVersion) && hasTable(database, "offers");
+  return (version === unifiedSchemaVersion || version === upgradedUnifiedSchemaVersion)
+    && database.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'offers'").get() !== undefined;
 }
 
 export function migrateSqliteDatabase(database: DatabaseSync): void {
@@ -74,12 +71,8 @@ export function migrateSqliteDatabase(database: DatabaseSync): void {
       if (version === 0) {
         database.exec(createOffersSchema);
         database.exec(`PRAGMA user_version = ${unifiedSchemaVersion}`);
-      } else if (version < legacyUpgradeVersion && hasTable(database, "theprotocol_offers")) {
-        upgradeLegacyOfferTables(database, version);
-        database.exec(createOffersSchema);
-        database.exec(`PRAGMA user_version = ${legacyUpgradeVersion}`);
       } else {
-        throw new Error(`SQLite schema version ${version} does not match the expected offers tables.`);
+        throw new Error(`SQLite schema version ${version} does not match the expected offers table.`);
       }
     }
     database.exec("COMMIT");
