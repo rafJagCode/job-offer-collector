@@ -1,3 +1,4 @@
 /node_modules/
 # Local collection results, including raw offer samples
 /data/
+summarize-tool/
