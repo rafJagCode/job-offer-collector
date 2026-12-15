@@ -1,4 +1,5 @@
 import { normalizeJustJoinOffers } from "../../normalizers/index.ts";
+import { PlaywrightNavigationError } from "../../playwright/index.ts";
 import { openJustJoinScraper } from "../../scrapers/justjoin/justjoin.scraper.ts";
 import { collectBrowserOffers, validateBrowserLimits } from "../collector.browser.ts";
 import { IncompleteListingError } from "../collector.requests.ts";
@@ -24,11 +25,19 @@ export async function collect(
     repository,
     summary,
     async fetchListing(pageNumber, listingUrl) {
-      const listing = await scraper.fetchListing(pageNumber, listingUrl);
-      if (!listing) {
-        throw new IncompleteListingError("Listing redirected or had no CollectionPage JSON-LD.");
+      try {
+        const listing = await scraper.fetchListing(pageNumber, listingUrl);
+        if (!listing) {
+          throw new IncompleteListingError("Listing redirected or had no CollectionPage JSON-LD.");
+        }
+        return { ...listing, last: listing.offers.length === 0 && listing.issues.length === 0 };
+      } catch (error) {
+        if (pageNumber > 1 && error instanceof PlaywrightNavigationError
+          && error.code === "http-error" && error.status === 404) {
+          return { offers: [], issues: [], last: true, confirmEmpty: false };
+        }
+        throw error;
       }
-      return { ...listing, last: listing.offers.length === 0 && listing.issues.length === 0 };
     },
     async fetchDetail(offer) {
       return { ...offer, payload: await scraper.fetchDetail(offer) };

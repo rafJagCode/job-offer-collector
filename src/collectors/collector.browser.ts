@@ -15,7 +15,12 @@ interface BrowserCollection<T> extends CollectionRunOptions {
   urls?: readonly string[];
   maxPages?: number;
   maxNavigations?: number;
-  fetchListing: (pageNumber: number, listingUrl?: string) => Promise<{ offers: OfferLink[]; issues: string[]; last: boolean }>;
+  fetchListing: (pageNumber: number, listingUrl?: string) => Promise<{
+    offers: OfferLink[];
+    issues: string[];
+    last: boolean;
+    confirmEmpty?: boolean;
+  }>;
   fetchDetail: (offer: OfferLink) => Promise<T>;
   normalize: (offers: T[], scrapedAt: string) => UnifiedOffer[];
   close: () => Promise<void>;
@@ -95,7 +100,8 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
         async () => {
           useRequest();
           const page = await options.fetchListing(pageNumber, listingUrl);
-          if (page.offers.length === 0 && page.last && page.issues.length === 0 && pageNumber > 1 && !sawEmpty) {
+          if (page.confirmEmpty !== false && page.offers.length === 0 && page.last
+            && page.issues.length === 0 && pageNumber > 1 && !sawEmpty) {
             sawEmpty = true;
             throw new IncompleteListingError(`Confirming empty listing page ${pageNumber}.`);
           }

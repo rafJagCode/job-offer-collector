@@ -92,6 +92,12 @@ function justJoinPage(page: number, url?: string, issues: string[] = []) {
   };
 }
 
+async function rejectJustJoinListingWith404(): Promise<never> {
+  // Use the error class from the module graph loaded after runCli resets it.
+  const { PlaywrightNavigationError } = await import("../src/playwright/index.ts");
+  throw new PlaywrightNavigationError("http-error", "Unexpected HTTP status: 404.", 404);
+}
+
 async function runCli(...flags: string[]): Promise<number | string> {
   const { argv, exitCode } = process;
   process.argv = [process.execPath, "src/index.ts", "--config=synthetic.config.json", "--campaign=synthetic-campaign", ...flags];
@@ -167,6 +173,35 @@ test("the CLI deduplicates offers and reconciles each source once after its enti
   expect(protocolScraper.close).toHaveBeenCalledTimes(1);
   expect(justJoinMark).toBeGreaterThan(Math.max(...justJoinScraper.close.mock.invocationCallOrder));
   expect(protocolMark).toBeGreaterThan(Math.max(...protocolScraper.close.mock.invocationCallOrder));
+});
+
+test("Just Join IT ends pagination on a later listing 404 and reconciles across all configured URLs", async () => {
+  const [firstUrl, secondUrl] = justJoinUrls;
+  justJoinScraper.fetchListing.mockImplementation((page, url) => {
+    if (page === 2 && url === firstUrl) {
+      return rejectJustJoinListingWith404();
+    }
+    return Promise.resolve(justJoinPage(page, url));
+  });
+
+  expect(await runCli("--source=justjoin")).toBe(0);
+
+  expect(justJoinScraper.fetchListing.mock.calls).toEqual([
+    [1, firstUrl], [2, firstUrl], [1, secondUrl], [2, secondUrl], [2, secondUrl],
+  ]);
+  expect(repository.markMissingAsInactive).toHaveBeenCalledExactlyOnceWith(
+    "justjoin", justJoinLinks.map(({ externalId }) => externalId),
+  );
+});
+
+test("Just Join IT fails on a first-page listing 404", async () => {
+  justJoinScraper.fetchListing.mockImplementationOnce(rejectJustJoinListingWith404);
+
+  expect(await runCli("--source=justjoin")).toBe(1);
+
+  expect(justJoinScraper.fetchListing).toHaveBeenCalledExactlyOnceWith(1, justJoinUrls[0]);
+  expect(console.warn).toHaveBeenCalledWith("[justjoin] Unexpected HTTP status: 404.");
+  expect(repository.markMissingAsInactive).not.toHaveBeenCalled();
 });
 
 test.each(["--limit=10", "--max-requests=30"])("the CLI skips reconciliation with %s even when every scope completes", async (flag) => {
