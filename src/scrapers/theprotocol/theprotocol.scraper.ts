@@ -142,8 +142,8 @@ export async function openTheProtocolScraper(
 
   return {
     hasListingFilters: baseListing.pathname !== LISTING_PATH || baseListing.searchParams.size > 0,
-    async fetchListing(pageNumber) {
-      const url = new URL(baseListing);
+    async fetchListing(pageNumber, listingUrl) {
+      const url = new URL(listingUrl === undefined ? baseListing : resolveListingUrl(listingUrl));
       if (pageNumber > 1) {
         url.searchParams.set("pageNumber", String(pageNumber));
       }

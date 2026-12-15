@@ -41,7 +41,7 @@ function readOfferLink(input: string): JustJoinOfferLink {
   return { externalId, url: new URL(`/job-offer/${externalId}`, ORIGIN).href };
 }
 
-function resolveListingUrl(input: string | undefined): URL {
+export function resolveListingUrl(input?: string): URL {
   const url = URL.parse(input ?? DEFAULT_LISTING_PATH, ORIGIN);
   if (!url || url.origin !== ORIGIN || !LISTING_PATH.test(url.pathname) || url.username || url.password) {
     throw new Error("Expected a Just Join IT /job-offers listing URL.");
@@ -119,8 +119,9 @@ export async function openJustJoinScraper(
 
   return {
     hasListingFilters: baseListing.pathname !== DEFAULT_LISTING_PATH || baseListing.searchParams.size > 0,
-    async fetchListing(pageNumber) {
-      const url = new URL(baseListing);
+    async fetchListing(pageNumber, listingUrl) {
+      const listing = listingUrl === undefined ? baseListing : resolveListingUrl(listingUrl);
+      const url = new URL(listing);
       if (pageNumber > 1) {
         url.searchParams.set("page", String(pageNumber));
       }
@@ -129,8 +130,8 @@ export async function openJustJoinScraper(
       const loadedPage = loaded.searchParams.get("page") ?? "1";
       loaded.searchParams.delete("page");
       loaded.searchParams.sort();
-      if (loaded.pathname.replace(/\/$/, "") !== baseListing.pathname
-        || loaded.searchParams.toString() !== baseListing.searchParams.toString()) {
+      if (loaded.pathname.replace(/\/$/, "") !== listing.pathname
+        || loaded.searchParams.toString() !== listing.searchParams.toString()) {
         throw new Error("Just Join IT listing navigation changed the requested scope.");
       }
       if (loadedPage !== String(pageNumber)) {

@@ -3,9 +3,11 @@ import type { TheProtocolOfferLink, TheProtocolScraperOptions } from "../../scra
 import type { CollectionRunOptions } from "../collector.types.ts";
 
 export interface TheProtocolCollectOptions extends CollectionRunOptions {
-  /** Optional /praca URL with verified filter parameters. */
+  /** Optional /praca or /filtry/ URL with verified filter parameters. */
   listingUrl?: string;
-  /** Maximum number of listing page navigations. */
+  /** Listing URLs or paths to collect in order. Takes precedence over listingUrl when populated. */
+  urls?: readonly string[];
+  /** Maximum number of listing pages per URL. */
   maxListingPages?: number;
   /** Maximum number of listing and detail page navigations combined. */
   maxNavigations?: number;

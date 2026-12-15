@@ -12,10 +12,10 @@ interface BrowserCollection<T> extends CollectionRunOptions {
   source: JobSource;
   repository: CollectionRepository;
   summary: CollectionSummary;
+  urls?: readonly string[];
   maxPages?: number;
   maxNavigations?: number;
-  hasListingFilters: boolean;
-  fetchListing: (pageNumber: number) => Promise<{ offers: OfferLink[]; issues: string[]; last: boolean }>;
+  fetchListing: (pageNumber: number, listingUrl?: string) => Promise<{ offers: OfferLink[]; issues: string[]; last: boolean }>;
   fetchDetail: (offer: OfferLink) => Promise<T>;
   normalize: (offers: T[], scrapedAt: string) => UnifiedOffer[];
   onDetailError?: (externalId: string, message: string) => void;
@@ -73,11 +73,11 @@ export function validateBrowserLimits(options: CollectionRunOptions & { maxPages
 
 export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Promise<void> {
   const { source, repository, summary, signal, limit, maxPages, maxNavigations } = options;
+  const listingUrls = options.urls?.length ? options.urls : [undefined];
   const useRequest = createRequestBudget(maxNavigations);
   const active = new Set(await repository.findActiveExternalIds(source));
   const discovered = new Set<string>();
   const batch: UnifiedOffer[] = [];
-  let reachedEnd = false;
   const flush = async () => {
     if (batch.length > 0) {
       const pending = batch.splice(0);
@@ -85,18 +85,20 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
     }
   };
 
-  try {
+  async function collectListing(listingUrl: string | undefined): Promise<boolean> {
+    // Pagination must make progress within this URL even when its offers are already discovered.
+    const listingIds = new Set<string>();
     for (let pageNumber = 1; maxPages === undefined || pageNumber <= maxPages; pageNumber++) {
       let sawEmpty = false;
       const listing = await retryRequest(
         async () => {
           useRequest();
-          const page = await options.fetchListing(pageNumber);
+          const page = await options.fetchListing(pageNumber, listingUrl);
           if (page.offers.length === 0 && page.last && page.issues.length === 0 && pageNumber > 1 && !sawEmpty) {
             sawEmpty = true;
             throw new IncompleteListingError(`Confirming empty listing page ${pageNumber}.`);
           }
-          if ((!page.last || page.issues.length > 0 || page.offers.length > 0) && !page.offers.some(({ externalId }) => !discovered.has(externalId))) {
+          if ((!page.last || page.issues.length > 0 || page.offers.length > 0) && !page.offers.some(({ externalId }) => !listingIds.has(externalId))) {
             throw new IncompleteListingError(`Listing page ${pageNumber} returned no new offer IDs. ${page.issues.join(" ")}`.trim());
           }
           return page;
@@ -111,6 +113,7 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
       }
       for (const offer of listing.offers) {
         signal?.throwIfAborted();
+        listingIds.add(offer.externalId);
         if (discovered.has(offer.externalId)) {
           continue;
         }
@@ -142,7 +145,7 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
               console.warn(`[${source}] Skipped ${offer.externalId}: ${message}`);
             }
             if (limit !== undefined && discovered.size >= limit) {
-              return;
+              return false;
             }
             continue;
           }
@@ -156,21 +159,34 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
           }
         }
         if (limit !== undefined && discovered.size >= limit) {
-          return;
+          return false;
         }
       }
       await flush();
       console.log(`[${source}] Listing page ${pageNumber}: ${summary.discovered} discovered, ${summary.upserted} saved.`);
       if (listing.last) {
-        reachedEnd = true;
-        break;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  let completedListings = 0;
+  try {
+    for (const listingUrl of listingUrls) {
+      if (await collectListing(listingUrl)) {
+        completedListings++;
+      }
+      if (limit !== undefined && discovered.size >= limit) {
+        return;
       }
     }
   } finally {
     await flush();
   }
 
-  if (reachedEnd && summary.failed === 0 && limit === undefined && maxPages === undefined && maxNavigations === undefined && !options.hasListingFilters) {
+  if (completedListings === listingUrls.length && summary.failed === 0
+    && limit === undefined && maxPages === undefined && maxNavigations === undefined) {
     signal?.throwIfAborted();
     summary.markedInactive = await repository.markMissingAsInactive(source, [...discovered]);
   }

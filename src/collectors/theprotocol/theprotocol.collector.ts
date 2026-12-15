@@ -16,7 +16,7 @@ export async function collect(
   const navigation = options.signal
     ? { ...options.scraper?.navigation, signal: options.signal }
     : options.scraper?.navigation;
-  const scraper = await openTheProtocolScraper(options.listingUrl, {
+  const scraper = await openTheProtocolScraper(options.urls?.length ? undefined : options.listingUrl, {
     ...options.scraper,
     ...(navigation && { navigation }),
   });
@@ -27,13 +27,12 @@ export async function collect(
       source: "theprotocol",
       repository,
       summary,
-      hasListingFilters: scraper.hasListingFilters,
-      async fetchListing(pageNumber) {
-        const listing = await scraper.fetchListing(pageNumber);
+      async fetchListing(pageNumber, listingUrl) {
+        const listing = await scraper.fetchListing(pageNumber, listingUrl);
         const emptySearch = pageNumber === 1 && listing.totalPages <= 1
           && listing.offers.length === 0 && listing.issues.length === 0;
         if (listing.pageNumber !== pageNumber
-          || (totalPages !== undefined && listing.totalPages !== totalPages)
+          || (pageNumber > 1 && listing.totalPages !== totalPages)
           || (!emptySearch && (pageNumber > listing.totalPages || listing.offers.length === 0))) {
           throw new IncompleteListingError(`The Protocol returned inconsistent results at page ${pageNumber}.`);
         }

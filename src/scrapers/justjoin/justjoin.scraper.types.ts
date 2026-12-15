@@ -19,7 +19,7 @@ export interface JustJoinListingPage {
 
 export interface JustJoinScraper {
   readonly hasListingFilters: boolean;
-  fetchListing(pageNumber: number): Promise<JustJoinListingPage | null>;
+  fetchListing(pageNumber: number, listingUrl?: string): Promise<JustJoinListingPage | null>;
   fetchDetail(offer: JustJoinOfferLink): Promise<JustJoinJobPosting>;
   close(): Promise<void>;
 }

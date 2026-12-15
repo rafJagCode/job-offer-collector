@@ -14,7 +14,7 @@ export async function collect(
   const navigation = options.signal
     ? { ...options.scraper?.navigation, signal: options.signal }
     : options.scraper?.navigation;
-  const scraper = await openJustJoinScraper(options.baseUrl, {
+  const scraper = await openJustJoinScraper(options.urls?.length ? undefined : options.baseUrl, {
     ...options.scraper,
     ...(navigation && { navigation }),
   });
@@ -24,9 +24,8 @@ export async function collect(
       source: "justjoin",
       repository,
       summary,
-      hasListingFilters: scraper.hasListingFilters,
-      async fetchListing(pageNumber) {
-        const listing = await scraper.fetchListing(pageNumber);
+      async fetchListing(pageNumber, listingUrl) {
+        const listing = await scraper.fetchListing(pageNumber, listingUrl);
         if (!listing) {
           throw new IncompleteListingError("Listing redirected or had no CollectionPage JSON-LD.");
         }

@@ -20,7 +20,7 @@ export interface TheProtocolListingPage {
 
 export interface TheProtocolScraper {
   readonly hasListingFilters: boolean;
-  fetchListing(pageNumber: number): Promise<TheProtocolListingPage>;
+  fetchListing(pageNumber: number, listingUrl?: string): Promise<TheProtocolListingPage>;
   fetchDetail(offer: TheProtocolOfferLink): Promise<TheProtocolOfferDetail>;
   close(): Promise<void>;
 }
