@@ -90,12 +90,16 @@ export function normalize(offer: SolidJobsOffer, options?: NormalizeOptions): Un
     employmentTypes,
     salaries,
     ...calculateMonthlySalary(salaries[0] ?? null),
-    skills: offer.skills.map((skill) => ({
-      name: skill.name,
-      requirement: skill.level === "NiceToHave" ? "nice_to_have" : "required",
-      level: skill.level.trim() === "" ? null : skill.level,
-    })),
-    languages: offer.languages.map(({ name, level }) => ({ name, level })),
+    skills: offer.skills
+      .map(({ name, level }) => ({
+        name: name.trim(),
+        requirement: level.trim().toLowerCase() === "nicetohave" ? "nice_to_have" : "unknown",
+        level: level.trim() || null,
+      }))
+      .filter(({ name }) => name.length > 0),
+    languages: offer.languages
+      .map(({ name, level }) => ({ name: name.trim(), level: level.trim() || null }))
+      .filter(({ name }) => name.length > 0),
     benefits: cleanStringArray(offer.benefits),
     isActive: true,
     publishedAt: toUtcIso(offer.validFrom),
