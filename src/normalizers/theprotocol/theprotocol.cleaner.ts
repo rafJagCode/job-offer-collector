@@ -1,18 +1,10 @@
 import { z } from "zod";
-import { theProtocolDetailSchema } from "../../schemas/theprotocol/theprotocol.schema.ts";
+import type { TheProtocolOffer } from "../../collectors/theprotocol/theprotocol.collector.types.ts";
 import { cleanStringArray } from "../normalizer.utils.ts";
 import type { CleanedTheProtocolOffer } from "./theprotocol.cleaner.types.ts";
-import type { TheProtocolRawOffer } from "./theprotocol.normalizer.types.ts";
 
 const httpUrlSchema = z.url({ protocol: /^https?$/ });
 const sectionElementsSchema = z.array(z.string());
-
-const listingSchema = z.object({
-  logoUrl: z.string().nullish(),
-  workModes: z.array(z.string()).nullish(),
-}).nullish();
-
-const pagePropsSchema = z.object({ offer: z.unknown().optional() }).nullish();
 
 const descriptionSections = new Set([
   "responsibilities",
@@ -45,20 +37,8 @@ function canonicalizeUrl(value: string | null | undefined): string {
   return url.href;
 }
 
-export function clean(offer: TheProtocolRawOffer): CleanedTheProtocolOffer | null {
-  if ("detailError" in offer && offer.detailError !== null) {
-    return null;
-  }
-
-  const rawDetail = "payload" in offer
-    ? offer.payload
-    : parsePayload(pagePropsSchema, offer.detailData, "detail")?.offer;
-  if (rawDetail == null) {
-    return null;
-  }
-
-  const detail = "payload" in offer ? offer.payload : parsePayload(theProtocolDetailSchema, rawDetail, "detail.offer");
-  const listing = parsePayload(listingSchema, "listingData" in offer ? offer.listingData : null, "listing");
+export function clean(offer: TheProtocolOffer): CleanedTheProtocolOffer {
+  const detail = offer.payload;
   const employment = detail.attributes.employment;
   const sections = (detail.textSections ?? []).flatMap(({ type, elements }, index) => {
     if (!descriptionSections.has(type)) {
@@ -76,13 +56,11 @@ export function clean(offer: TheProtocolRawOffer): CleanedTheProtocolOffer | nul
     url: canonicalizeUrl(offer.url.trim() || detail.offerUrl),
     title: detail.attributes.title.value,
     company: detail.attributes.employer.name,
-    companyLogoUrl: detail.logo?.uri ?? listing?.logoUrl ?? null,
+    companyLogoUrl: detail.logo?.uri ?? null,
     description: sections.map(({ lines }) => lines.join("\n")).join("\n\n"),
     benefits: cleanStringArray(sections.flatMap(({ type, lines }) => type === "benefits" ? lines : [])),
     workplaces: detail.attributes.workplaces ?? [],
-    detailedWorkModes: workModes.length > 0
-      ? workModes
-      : cleanStringArray(listing?.workModes ?? []).map((code) => ({ code })),
+    detailedWorkModes: workModes,
     specializations: detail.attributes.specializations ?? [],
     positionLevelIds: employment?.positionLevelIds ?? [],
     typesOfContracts: employment?.typesOfContracts ?? [],

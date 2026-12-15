@@ -1,3 +1,4 @@
+import type { TheProtocolOffer } from "../../collectors/theprotocol/theprotocol.collector.types.ts";
 import type { TheProtocolSalary } from "../../schemas/theprotocol/theprotocol.schema.types.ts";
 import type {
   EmploymentType,
@@ -12,7 +13,6 @@ import type { NormalizeOptions } from "../normalizer.types.ts";
 import { calculateMonthlySalary, cleanStringArray, normalizeBatch, parseNormalizedOffer, toUtcIso } from "../normalizer.utils.ts";
 import { clean } from "./theprotocol.cleaner.ts";
 import type { CleanedTheProtocolOffer } from "./theprotocol.cleaner.types.ts";
-import type { TheProtocolRawOffer } from "./theprotocol.normalizer.types.ts";
 
 const experienceLevels = new Map<string, ExperienceLevel>([
   ["intern", "intern"],
@@ -111,11 +111,8 @@ function normalizeSkills(technologies: CleanedTheProtocolOffer["technologies"]):
   return [...skills.values()];
 }
 
-export function normalize(offer: TheProtocolRawOffer, options?: NormalizeOptions): UnifiedOffer | null {
+export function normalize(offer: TheProtocolOffer, options?: NormalizeOptions): UnifiedOffer {
   const cleaned = clean(offer);
-  if (cleaned === null) {
-    return null;
-  }
 
   const levels = cleaned.positionLevelIds
     .map((level) => experienceLevels.get(level.trim().toLowerCase()))
@@ -154,6 +151,6 @@ export function normalize(offer: TheProtocolRawOffer, options?: NormalizeOptions
   });
 }
 
-export function normalizeMany(offers: readonly TheProtocolRawOffer[], options?: NormalizeOptions): UnifiedOffer[] {
+export function normalizeMany(offers: readonly TheProtocolOffer[], options?: NormalizeOptions): UnifiedOffer[] {
   return normalizeBatch("theprotocol", offers, (offer) => offer.externalId, normalize, options);
 }

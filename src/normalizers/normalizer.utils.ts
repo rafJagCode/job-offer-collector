@@ -134,19 +134,14 @@ export function normalizeBatch<T>(
   source: UnifiedOffer["source"],
   offers: readonly T[],
   getId: (offer: T) => string,
-  normalize: (offer: T, options: NormalizeOptions) => UnifiedOffer | null,
+  normalize: (offer: T, options: NormalizeOptions) => UnifiedOffer,
   options?: NormalizeOptions,
 ): UnifiedOffer[] {
   const scrapedAt = options?.scrapedAt ?? new Date().toISOString();
   const normalized: UnifiedOffer[] = [];
   for (const offer of offers) {
     try {
-      const result = normalize(offer, { scrapedAt });
-      if (result === null) {
-        console.warn(`[${source}] Skipped ${getId(offer)}: no usable detail.`);
-      } else {
-        normalized.push(result);
-      }
+      normalized.push(normalize(offer, { scrapedAt }));
     } catch (error) {
       const summary = error instanceof z.ZodError
         ? error.issues.map(({ path, code }) => `${path.join(".") || "offer"} (${code})`).join(", ")

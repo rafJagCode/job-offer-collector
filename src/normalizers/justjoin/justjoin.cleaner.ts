@@ -1,15 +1,8 @@
 import { z } from "zod";
-import { justJoinJobPostingSchema, parseJustJoinPayload } from "../../schemas/justjoin/justjoin.schema.ts";
+import type { JustJoinOffer } from "../../collectors/justjoin/justjoin.collector.types.ts";
+import { parseJustJoinPayload } from "../../schemas/justjoin/justjoin.schema.ts";
 import { cleanStringArray, htmlToPlainText } from "../normalizer.utils.ts";
 import type { CleanedJustJoinOffer } from "./justjoin.cleaner.types.ts";
-import type { JustJoinRawOffer } from "./justjoin.normalizer.types.ts";
-
-const detailSchema = justJoinJobPostingSchema
-  .omit({ "@type": true, applicantLocationRequirements: true })
-  .strip()
-  .extend({ title: z.string().nullish() });
-
-const listingNameSchema = z.string().nullish();
 
 const locationsSchema = z.array(z.object({
   address: z.object({ addressLocality: z.string().nullish() }).nullish(),
@@ -40,22 +33,8 @@ function cleanBaseSalary(data: unknown): CleanedJustJoinOffer["baseSalary"] {
   return { currency, value: { minValue, maxValue, unitText } };
 }
 
-export function clean(offer: JustJoinRawOffer): CleanedJustJoinOffer | null {
-  if ("detailError" in offer && offer.detailError !== null) {
-    return null;
-  }
-  const detailData = "payload" in offer ? offer.payload : offer.detailData;
-  if (detailData == null) {
-    return null;
-  }
-
-  const detail = parseJustJoinPayload(detailSchema, detailData, "detail");
-  const listingName = "listingData" in offer ? offer.listingData?.name : undefined;
-  const title = detail.title?.trim() || parseJustJoinPayload(listingNameSchema, listingName, "listing.name")?.trim();
-  if (!title) {
-    throw new Error("Just Join IT schema drift at detail.title: expected a detail or listing title.");
-  }
-
+export function clean(offer: JustJoinOffer): CleanedJustJoinOffer {
+  const detail = offer.payload;
   const jobLocation = detail.jobLocation;
   const locations = parseJustJoinPayload(
     locationsSchema,
@@ -67,7 +46,7 @@ export function clean(offer: JustJoinRawOffer): CleanedJustJoinOffer | null {
   return {
     externalId: offer.externalId,
     url: offer.url,
-    title,
+    title: detail.title.trim(),
     company: detail.hiringOrganization.name.trim(),
     companyLogoUrl: detail.hiringOrganization.logo?.trim() || null,
     description: htmlToPlainText(detail.description),
