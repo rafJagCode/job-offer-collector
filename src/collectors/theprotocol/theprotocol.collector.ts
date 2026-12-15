@@ -21,30 +21,27 @@ export async function collect(
     ...(navigation && { navigation }),
   });
   let totalPages: number | undefined;
-  try {
-    await collectBrowserOffers<TheProtocolOffer>({
-      ...limits,
-      source: "theprotocol",
-      repository,
-      summary,
-      async fetchListing(pageNumber, listingUrl) {
-        const listing = await scraper.fetchListing(pageNumber, listingUrl);
-        const emptySearch = pageNumber === 1 && listing.totalPages <= 1
-          && listing.offers.length === 0 && listing.issues.length === 0;
-        if (listing.pageNumber !== pageNumber
-          || (pageNumber > 1 && listing.totalPages !== totalPages)
-          || (!emptySearch && (pageNumber > listing.totalPages || listing.offers.length === 0))) {
-          throw new IncompleteListingError(`The Protocol returned inconsistent results at page ${pageNumber}.`);
-        }
-        totalPages = listing.totalPages;
-        return { ...listing, last: emptySearch || pageNumber === totalPages };
-      },
-      async fetchDetail(offer) {
-        return { ...offer, payload: await scraper.fetchDetail(offer) };
-      },
-      normalize: (offers, scrapedAt) => normalizeTheProtocolOffers(offers, { scrapedAt }),
-    });
-  } finally {
-    await scraper.close();
-  }
+  await collectBrowserOffers<TheProtocolOffer>({
+    ...limits,
+    source: "theprotocol",
+    repository,
+    summary,
+    async fetchListing(pageNumber, listingUrl) {
+      const listing = await scraper.fetchListing(pageNumber, listingUrl);
+      const emptySearch = pageNumber === 1 && listing.totalPages <= 1
+        && listing.offers.length === 0 && listing.issues.length === 0;
+      if (listing.pageNumber !== pageNumber
+        || (pageNumber > 1 && listing.totalPages !== totalPages)
+        || (!emptySearch && (pageNumber > listing.totalPages || listing.offers.length === 0))) {
+        throw new IncompleteListingError(`The Protocol returned inconsistent results at page ${pageNumber}.`);
+      }
+      totalPages = listing.totalPages;
+      return { ...listing, last: emptySearch || pageNumber === totalPages };
+    },
+    async fetchDetail(offer) {
+      return { ...offer, payload: await scraper.fetchDetail(offer) };
+    },
+    normalize: (offers, scrapedAt) => normalizeTheProtocolOffers(offers, { scrapedAt }),
+    close: () => scraper.close(),
+  });
 }

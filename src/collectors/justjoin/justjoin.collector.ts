@@ -18,25 +18,22 @@ export async function collect(
     ...options.scraper,
     ...(navigation && { navigation }),
   });
-  try {
-    await collectBrowserOffers<JustJoinOffer>({
-      ...options,
-      source: "justjoin",
-      repository,
-      summary,
-      async fetchListing(pageNumber, listingUrl) {
-        const listing = await scraper.fetchListing(pageNumber, listingUrl);
-        if (!listing) {
-          throw new IncompleteListingError("Listing redirected or had no CollectionPage JSON-LD.");
-        }
-        return { ...listing, last: listing.offers.length === 0 && listing.issues.length === 0 };
-      },
-      async fetchDetail(offer) {
-        return { ...offer, payload: await scraper.fetchDetail(offer) };
-      },
-      normalize: (offers, scrapedAt) => normalizeJustJoinOffers(offers, { scrapedAt }),
-    });
-  } finally {
-    await scraper.close();
-  }
+  await collectBrowserOffers<JustJoinOffer>({
+    ...options,
+    source: "justjoin",
+    repository,
+    summary,
+    async fetchListing(pageNumber, listingUrl) {
+      const listing = await scraper.fetchListing(pageNumber, listingUrl);
+      if (!listing) {
+        throw new IncompleteListingError("Listing redirected or had no CollectionPage JSON-LD.");
+      }
+      return { ...listing, last: listing.offers.length === 0 && listing.issues.length === 0 };
+    },
+    async fetchDetail(offer) {
+      return { ...offer, payload: await scraper.fetchDetail(offer) };
+    },
+    normalize: (offers, scrapedAt) => normalizeJustJoinOffers(offers, { scrapedAt }),
+    close: () => scraper.close(),
+  });
 }

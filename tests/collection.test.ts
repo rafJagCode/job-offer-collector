@@ -163,6 +163,10 @@ test("the CLI deduplicates offers and reconciles each source once after its enti
   expect(solidJobsMark).toBeGreaterThan(Math.max(...fetchOffers.mock.invocationCallOrder));
   expect(justJoinMark).toBeGreaterThan(Math.max(...justJoinScraper.fetchListing.mock.invocationCallOrder));
   expect(protocolMark).toBeGreaterThan(Math.max(...protocolScraper.fetchListing.mock.invocationCallOrder));
+  expect(justJoinScraper.close).toHaveBeenCalledTimes(1);
+  expect(protocolScraper.close).toHaveBeenCalledTimes(1);
+  expect(justJoinMark).toBeGreaterThan(Math.max(...justJoinScraper.close.mock.invocationCallOrder));
+  expect(protocolMark).toBeGreaterThan(Math.max(...protocolScraper.close.mock.invocationCallOrder));
 });
 
 test.each(["--limit=10", "--max-requests=30"])("the CLI skips reconciliation with %s even when every scope completes", async (flag) => {
@@ -235,4 +239,15 @@ test("the CLI skips reconciliation when a source has offer errors despite reachi
   expect(repository.upsertMany.mock.calls.flatMap(([offers]) => offers.map(({ source }) => source)))
     .toEqual(["solidjobs", "solidjobs", "justjoin", "justjoin", "theprotocol"]);
   expect(repository.markMissingAsInactive).not.toHaveBeenCalled();
+});
+
+test("the CLI skips reconciliation for browser sources whose sessions fail to close", async () => {
+  justJoinScraper.close.mockRejectedValueOnce(new Error("Synthetic Just Join IT close failure"));
+  protocolScraper.close.mockRejectedValueOnce(new Error("Synthetic The Protocol close failure"));
+
+  expect(await runCli()).toBe(1);
+
+  expect(justJoinScraper.close).toHaveBeenCalledTimes(1);
+  expect(protocolScraper.close).toHaveBeenCalledTimes(1);
+  expect(repository.markMissingAsInactive).toHaveBeenCalledExactlyOnceWith("solidjobs", solidJobsIds);
 });

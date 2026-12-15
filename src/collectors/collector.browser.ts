@@ -18,6 +18,7 @@ interface BrowserCollection<T> extends CollectionRunOptions {
   fetchListing: (pageNumber: number, listingUrl?: string) => Promise<{ offers: OfferLink[]; issues: string[]; last: boolean }>;
   fetchDetail: (offer: OfferLink) => Promise<T>;
   normalize: (offers: T[], scrapedAt: string) => UnifiedOffer[];
+  close: () => Promise<void>;
   onDetailError?: (externalId: string, message: string) => void;
 }
 
@@ -75,7 +76,7 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
   const { source, repository, summary, signal, limit, maxPages, maxNavigations } = options;
   const listingUrls = options.urls?.length ? options.urls : [undefined];
   const useRequest = createRequestBudget(maxNavigations);
-  const active = new Set(await repository.findActiveExternalIds(source));
+  let active: Set<string>;
   const discovered = new Set<string>();
   const batch: UnifiedOffer[] = [];
   const flush = async () => {
@@ -173,6 +174,7 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
 
   let completedListings = 0;
   try {
+    active = new Set(await repository.findActiveExternalIds(source));
     for (const listingUrl of listingUrls) {
       if (await collectListing(listingUrl)) {
         completedListings++;
@@ -182,7 +184,11 @@ export async function collectBrowserOffers<T>(options: BrowserCollection<T>): Pr
       }
     }
   } finally {
-    await flush();
+    try {
+      await flush();
+    } finally {
+      await options.close();
+    }
   }
 
   if (completedListings === listingUrls.length && summary.failed === 0
