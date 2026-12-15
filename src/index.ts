@@ -76,6 +76,10 @@ async function collectConfiguredDivisions(
   if (incompleteDivisions.length > 0) {
     throw new Error(`Incomplete pagination for ${incompleteDivisions.join(", ")}.`);
   }
+  if (summary.failed === 0 && options.limit === undefined && maxRequests === undefined) {
+    options.signal?.throwIfAborted();
+    summary.markedInactive = await repository.markMissingAsInactive("solidjobs", [...seenExternalIds]);
+  }
 }
 
 async function main(): Promise<void> {
