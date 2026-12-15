@@ -98,7 +98,7 @@ export function calculateMonthlySalary(salary: UnifiedSalary | null): MonthlySal
     if (value === null) {
       return null;
     }
-    return Math.round(salary.period === "YEAR" ? value / 12 : value * factors[salary.period]);
+    return salary.period === "YEAR" ? value / 12 : value * factors[salary.period];
   };
 
   return {
