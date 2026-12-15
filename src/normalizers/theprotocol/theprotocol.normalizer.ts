@@ -131,7 +131,7 @@ export function normalize(offer: TheProtocolOffer, options?: NormalizeOptions): 
     url: cleaned.url,
     title: cleaned.title.trim(),
     company: cleaned.company.trim(),
-    companyLogoUrl: cleaned.companyLogoUrl?.trim() || null,
+    companyLogoUrl: cleaned.companyLogoUrl,
     description: cleaned.description,
     locations: cleanStringArray(cleaned.workplaces.map(({ city, location }) => city?.trim() || location)),
     workMode: normalizeWorkMode(cleaned.detailedWorkModes),

@@ -7,7 +7,13 @@ import type {
 } from "../../schemas/unified/unified-offer.schema.types.ts";
 import type { NormalizeOptions } from "../normalizer.types.ts";
 import {
-  calculateMonthlySalary, cleanStringArray, htmlToPlainText, normalizeBatch, parseNormalizedOffer, toUtcIso,
+  calculateMonthlySalary,
+  cleanStringArray,
+  htmlToPlainText,
+  normalizeBatch,
+  parseNormalizedOffer,
+  sanitizeCompanyLogoUrl,
+  toUtcIso,
 } from "../normalizer.utils.ts";
 import type { SolidJobsOffer } from "./solidjobs.normalizer.types.ts";
 
@@ -65,7 +71,7 @@ export function normalize(offer: SolidJobsOffer, options?: NormalizeOptions): Un
     url: offer.url,
     title: offer.title.trim(),
     company: offer.company.trim(),
-    companyLogoUrl: offer.companyLogoUrl ?? null,
+    companyLogoUrl: sanitizeCompanyLogoUrl(offer.companyLogoUrl),
     description: htmlToPlainText(offer.description),
     locations: cleanStringArray(offer.locations),
     workMode: offer.isRemote === true ? "remote" : offer.isHybrid === true ? "hybrid" : "onsite",

@@ -29,6 +29,7 @@ const blockTags = new Set([
 ]);
 
 const timestampSchema = z.iso.datetime({ offset: true });
+const companyLogoUrlSchema = z.url({ protocol: /^https?$/ });
 
 type MonthlySalary = Pick<UnifiedOffer, "salaryMonthlyMin" | "salaryMonthlyMax" | "salaryCurrency">;
 
@@ -105,6 +106,14 @@ export function calculateMonthlySalary(salary: UnifiedSalary | null): MonthlySal
     salaryMonthlyMax: monthlyBound(salary.max),
     salaryCurrency: salary.currency,
   };
+}
+
+export function sanitizeCompanyLogoUrl(value: unknown): string | null {
+  const url = typeof value === "string" ? value.trim() : "";
+  if (!/^https?:\/\/[^/?#\\\s][^\\\s]*$/i.test(url)) {
+    return null;
+  }
+  return companyLogoUrlSchema.safeParse(url).data ?? null;
 }
 
 export function cleanStringArray(values: readonly (string | null | undefined)[]): string[] {

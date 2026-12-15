@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { TheProtocolOffer } from "../../collectors/theprotocol/theprotocol.collector.types.ts";
-import { cleanStringArray } from "../normalizer.utils.ts";
+import { cleanStringArray, sanitizeCompanyLogoUrl } from "../normalizer.utils.ts";
 import type { CleanedTheProtocolOffer } from "./theprotocol.cleaner.types.ts";
 
 const httpUrlSchema = z.url({ protocol: /^https?$/ });
@@ -56,7 +56,7 @@ export function clean(offer: TheProtocolOffer): CleanedTheProtocolOffer {
     url: canonicalizeUrl(offer.url.trim() || detail.offerUrl),
     title: detail.attributes.title.value,
     company: detail.attributes.employer.name,
-    companyLogoUrl: detail.logo?.uri ?? null,
+    companyLogoUrl: sanitizeCompanyLogoUrl(detail.logo?.uri),
     description: sections.map(({ lines }) => lines.join("\n")).join("\n\n"),
     benefits: cleanStringArray(sections.flatMap(({ type, lines }) => type === "benefits" ? lines : [])),
     workplaces: detail.attributes.workplaces ?? [],

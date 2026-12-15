@@ -45,7 +45,7 @@ export const theProtocolSalarySchema = z.object({
 
 export const theProtocolDetailSchema = z.object({
   offerUrl: z.string().nullish(),
-  logo: z.object({ uri: z.string().nullish() }).nullish(),
+  logo: z.object({ uri: jsonValueSchema.nullish() }).nullish(),
   textSections: z.array(z.object({ type: z.string(), elements: z.unknown().optional() })).nullish(),
   attributes: z.object({
     title: z.object({ value: z.string() }),

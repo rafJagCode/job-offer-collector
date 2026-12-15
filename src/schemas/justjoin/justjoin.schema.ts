@@ -27,7 +27,7 @@ export const justJoinJobPostingSchema = z.object({
   jobLocationType: z.string().nullish(),
   hiringOrganization: z.object({
     name: nonemptyText,
-    logo: z.string().nullish(),
+    logo: jsonValueSchema.nullish(),
   }).catchall(jsonValueSchema),
   // Retain provider variants until more location and salary samples are available.
   jobLocation: jsonValueSchema.nullish(),

@@ -23,7 +23,7 @@ export const solidJobsOfferSchema = z.strictObject({
   category: z.string(),
   subCategory: z.string(),
   company: z.string(),
-  companyLogoUrl: httpUrl.nullable(),
+  companyLogoUrl: z.json().nullish(),
   salary: solidJobsSalarySchema,
   secondarySalary: solidJobsSalarySchema.nullish(),
   contractTime: z.string(),
