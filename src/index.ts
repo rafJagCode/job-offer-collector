@@ -3,17 +3,15 @@ import { collect as collectJustJoin } from "./collectors/justjoin/justjoin.colle
 import { createRequestBudget, createRequestPacer, IncompleteListingError } from "./collectors/collector.requests.ts";
 import type { CollectionRepository, CollectionRunOptions, CollectionSummary } from "./collectors/collector.types.ts";
 import { collect as collectSolidJobs } from "./collectors/solidjobs/solidjobs.collector.ts";
-import type { SolidJobsDivision } from "./collectors/solidjobs/solidjobs.collector.types.ts";
 import { collect as collectTheProtocol } from "./collectors/theprotocol/theprotocol.collector.ts";
+import { loadCollectorConfig } from "./config/collector.config.ts";
+import type { CollectorConfig } from "./config/collector.config.ts";
 import { normalizeSolidJobsOffers } from "./normalizers/index.ts";
 import { JobSourceSchema } from "./schemas/unified/unified-offer.schema.ts";
 import type { JobSource } from "./schemas/unified/unified-offer.schema.types.ts";
 import { createSupabaseClient, OfferRepository } from "./storage/index.ts";
 
 const sources = ["solidjobs", "justjoin", "theprotocol"] as const;
-const divisions: readonly SolidJobsDivision[] = [
-  "IT", "Engineering", "Marketing", "Sales", "HR", "Logistics", "Finances", "Other",
-];
 type RunStatus = "not run" | "complete" | "partial" | "failed" | "interrupted";
 const dryRunRepository: CollectionRepository = {
   findActiveExternalIds: () => Promise.resolve([]),
@@ -32,10 +30,9 @@ function positiveInteger(value: string | undefined, flag: string): number | unde
   return parsed;
 }
 
-async function collectAllDivisions(
-  options: CollectionRunOptions,
-  campaign: string,
-  maxRequests: number | undefined,
+async function collectConfiguredDivisions(
+  config: CollectorConfig["solidjobs"],
+  { maxRequests, ...options }: CollectionRunOptions & { campaign: string; maxRequests: number | undefined },
   repository: CollectionRepository,
   summary: CollectionSummary,
 ): Promise<void> {
@@ -43,7 +40,8 @@ async function collectAllDivisions(
   const useRequest = createRequestBudget(maxRequests);
   const seenExternalIds = new Set<string>();
   const incompleteDivisions: string[] = [];
-  for (const division of divisions) {
+  for (const division of config.divisions) {
+    options.signal?.throwIfAborted();
     if (options.limit !== undefined && seenExternalIds.size >= options.limit) {
       break;
     }
@@ -51,8 +49,8 @@ async function collectAllDivisions(
     try {
       await collectSolidJobs({
         ...options,
-        campaign,
         division,
+        ...(config.filters && { filters: config.filters }),
         seenExternalIds,
         summary,
         beforeRequest: async () => {
@@ -86,6 +84,7 @@ async function main(): Promise<void> {
       source: { type: "string" },
       limit: { type: "string" },
       campaign: { type: "string" },
+      config: { type: "string" },
       "max-requests": { type: "string" },
       "dry-run": { type: "boolean" },
       help: { type: "boolean" },
@@ -94,7 +93,9 @@ async function main(): Promise<void> {
   if (values.help) {
     console.log([
       "Usage: pnpm collect [--source=solidjobs|justjoin|theprotocol] [--limit=10]",
-      "                    [--campaign=identifier] [--max-requests=number] [--dry-run]",
+      "                    [--config=<path>] [--campaign=identifier] [--max-requests=number] [--dry-run]",
+      "Configuration defaults to collector.config.json when present.",
+      "Without --source, only sources enabled in the config run.",
       "SOLID.Jobs campaign can also be set with SOLIDJOBS_CAMPAIGN.",
       "Request caps apply per source and include retries.",
       "Dry runs collect and normalize offers without accessing Supabase.",
@@ -105,9 +106,14 @@ async function main(): Promise<void> {
   if (source && !source.success) {
     throw new Error("--source must be solidjobs, justjoin, or theprotocol.");
   }
-  const selected: readonly JobSource[] = source?.success ? [source.data] : sources;
   const limit = positiveInteger(values.limit, "--limit");
   const maxRequests = positiveInteger(values["max-requests"], "--max-requests");
+  const config = await loadCollectorConfig(values.config);
+  const selected = source?.success ? [source.data] : sources.filter((name) => config[name].enabled);
+  if (selected.length === 0) {
+    console.log("No sources are enabled.");
+    return;
+  }
   const controller = new AbortController();
   const { signal } = controller;
   const runOptions = { signal, ...(limit !== undefined && { limit }) };
@@ -142,11 +148,11 @@ async function main(): Promise<void> {
       console.log(`[${name}] Starting collection.`);
       try {
         if (name === "solidjobs") {
-          await collectAllDivisions(runOptions, campaign, maxRequests, repository, stats);
+          await collectConfiguredDivisions(config.solidjobs, { ...runOptions, campaign, maxRequests }, repository, stats);
         } else if (name === "justjoin") {
-          await collectJustJoin(browserOptions, repository, stats);
+          await collectJustJoin({ ...browserOptions, urls: config.justjoin.urls }, repository, stats);
         } else {
-          await collectTheProtocol(browserOptions, repository, stats);
+          await collectTheProtocol({ ...browserOptions, urls: config.theprotocol.urls }, repository, stats);
         }
         report.status = signal.aborted ? "interrupted" : stats.failed > 0 ? "partial" : "complete";
       } catch (error) {

@@ -1,0 +1,18 @@
+{
+  "solidjobs": {
+    "enabled": true,
+    "divisions": ["IT"],
+    "filters": {
+      "experiences": ["Regular", "Senior"],
+      "subCategories": ["REPLACE_WITH_SOLIDJOBS_SUBCATEGORY"]
+    }
+  },
+  "justjoin": {
+    "enabled": true,
+    "urls": []
+  },
+  "theprotocol": {
+    "enabled": true,
+    "urls": []
+  }
+}
