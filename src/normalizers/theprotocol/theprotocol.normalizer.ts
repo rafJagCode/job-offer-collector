@@ -75,7 +75,7 @@ function normalizeSalary(salary: TheProtocolSalary | null, employmentType: Emplo
   if (salary === null || (min === null && max === null)) {
     return [];
   }
-  const kindCode = salary.kindCode?.toLowerCase();
+  const kindCode = salary.kindCode?.trim().toLowerCase();
   return [{
     min,
     max,

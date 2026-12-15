@@ -43,6 +43,11 @@ export const theProtocolSalarySchema = z.object({
   kindCode: z.string().trim().nullish(),
 });
 
+const boundlessSalarySchema = z.object({
+  from: z.null().optional(),
+  to: z.null().optional(),
+}).transform(() => null);
+
 export const theProtocolDetailSchema = z.object({
   offerUrl: z.string().nullish(),
   logo: z.object({ uri: jsonValueSchema.nullish() }).nullish(),
@@ -60,7 +65,7 @@ export const theProtocolDetailSchema = z.object({
       positionLevelIds: z.array(z.string()).nullish(),
       typesOfContracts: z.array(z.object({
         name: z.string(),
-        salary: theProtocolSalarySchema.nullable().default(null),
+        salary: z.union([boundlessSalarySchema, theProtocolSalarySchema]).nullable().default(null),
       })).nullish(),
     }).nullish(),
   }),
