@@ -35,11 +35,11 @@ const experienceLevels = new Map<string, ExperienceLevel>([
 ]);
 
 const employmentTypesByName: readonly (readonly [RegExp, EmploymentType])[] = [
-  [/b2b/i, "B2B"],
-  [/employment|o pracę/i, "EMPLOYMENT"],
-  [/mandate|zlecenie/i, "MANDATE"],
-  [/specific|dzieło/i, "SPECIFIC_TASK"],
-  [/intern|praktyk|staż/i, "INTERNSHIP"],
+  [/\bb2b\b/i, "B2B"],
+  [/^(?:employment|employment contract|contract of employment)(?:$|\s*\()|\bo pracę/i, "EMPLOYMENT"],
+  [/\bmandate\b|\bzlecenie\b/i, "MANDATE"],
+  [/\bspecific[- ](?:task|work)s?\b|\bdzieło\b/i, "SPECIFIC_TASK"],
+  [/\bintern(?:ship)?\b|\bpraktyk(?:a|i)?\b|\bstaż/i, "INTERNSHIP"],
 ];
 
 const salaryPeriods = new Map<string, SalaryPeriod>([
@@ -69,7 +69,7 @@ function normalizeSalaryPeriod({ timeUnitId, timeUnit }: TheProtocolSalary): Sal
   return period;
 }
 
-function normalizeSalary(salary: TheProtocolSalary | null, employmentType: EmploymentType): UnifiedSalary[] {
+function normalizeSalary(salary: TheProtocolSalary | null, employmentType: EmploymentType | null): UnifiedSalary[] {
   const min = salary?.from ?? null;
   const max = salary?.to ?? null;
   if (salary === null || (min === null && max === null)) {
@@ -124,11 +124,16 @@ export function normalize(offer: TheProtocolOffer, options?: NormalizeOptions): 
   const levels = cleaned.positionLevelIds
     .map((level) => experienceLevels.get(level.trim().toLowerCase()))
     .filter((level) => level !== undefined);
-  const contracts = cleaned.typesOfContracts.map(({ name, salary }) => ({
-    employmentType: employmentTypesByName.find(([pattern]) => pattern.test(name))?.[1] ?? "OTHER",
-    salary,
-  }));
-  const employmentTypes = [...new Set(contracts.map(({ employmentType }) => employmentType))];
+  const contracts = cleaned.typesOfContracts.map(({ name, salary }) => {
+    const label = name.trim();
+    const employmentType = label
+      ? employmentTypesByName.find(([pattern]) => pattern.test(label))?.[1] ?? "OTHER"
+      : null;
+    return { employmentType, salary };
+  });
+  const employmentTypes = [...new Set(contracts
+    .map(({ employmentType }) => employmentType)
+    .filter((employmentType) => employmentType !== null))];
   const salaries = contracts.flatMap(({ salary, employmentType }) => normalizeSalary(salary, employmentType));
   const publication = cleaned.publicationDetails;
 
