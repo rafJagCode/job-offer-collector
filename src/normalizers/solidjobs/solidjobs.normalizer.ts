@@ -1,6 +1,7 @@
 import type { SolidJobsSalaryDto } from "../../schemas/solidjobs/solidjobs.schema.ts";
 import { SalaryPeriodSchema } from "../../schemas/unified/unified-offer.schema.ts";
 import type {
+  EmploymentType,
   ExperienceLevel,
   UnifiedOffer,
   UnifiedSalary,
@@ -29,41 +30,49 @@ const experienceLevels = new Map<string, ExperienceLevel>([
   ["expert", "expert"],
 ]);
 
-type SalaryEmployment = Pick<UnifiedSalary, "employmentType" | "taxType">;
-
-const salaryEmployment = new Map<string, SalaryEmployment>([
-  ["b2b", { employmentType: "B2B", taxType: "NET" }],
-  ["uop", { employmentType: "EMPLOYMENT", taxType: "GROSS" }],
-  ["uz", { employmentType: "MANDATE", taxType: "UNKNOWN" }],
-  ["uod", { employmentType: "SPECIFIC_TASK", taxType: "UNKNOWN" }],
-  ["internship", { employmentType: "INTERNSHIP", taxType: "UNKNOWN" }],
-  ["staż", { employmentType: "INTERNSHIP", taxType: "UNKNOWN" }],
+const employmentTypesByValue = new Map<string, EmploymentType>([
+  ["b2b", "B2B"],
+  ["uop", "EMPLOYMENT"],
+  ["uz", "MANDATE"],
+  ["uod", "SPECIFIC_TASK"],
+  ["internship", "INTERNSHIP"],
+  ["staż", "INTERNSHIP"],
 ]);
 
-function normalizeSalary(salary: SolidJobsSalaryDto): UnifiedSalary {
-  const period = SalaryPeriodSchema.safeParse(salary.period.trim().toUpperCase());
+function normalizeSalary(salary: SolidJobsSalaryDto, employmentType: EmploymentType | null): UnifiedSalary[] {
+  const min = salary.from ?? null;
+  const max = salary.to ?? null;
+  if ((min ?? 0) === 0 && (max ?? 0) === 0) {
+    return [];
+  }
+
+  const period = SalaryPeriodSchema.safeParse(salary.period?.trim().toUpperCase());
   if (!period.success) {
     throw new Error("SOLID.Jobs schema drift at salary.period: unsupported salary period.");
   }
 
-  const employment = salaryEmployment.get(salary.employmentType.trim().toLowerCase());
-  return {
-    min: salary.from,
-    max: salary.to,
-    currency: normalizeCurrency(salary.currency),
+  return [{
+    min,
+    max,
+    currency: normalizeCurrency(salary.currency ?? ""),
     period: period.data,
-    employmentType: employment?.employmentType ?? "OTHER",
-    taxType: employment?.taxType ?? "UNKNOWN",
-  };
+    employmentType,
+    taxType: "UNKNOWN",
+  }];
 }
 
 export function normalize(offer: SolidJobsOffer, options?: NormalizeOptions): UnifiedOffer {
-  const salaries = [offer.salary, offer.secondarySalary]
+  const contracts = [offer.salary, offer.secondarySalary]
     .filter((salary) => salary != null)
-    .map(normalizeSalary);
-  const employmentTypes = [...new Set(salaries
-    .map((salary) => salary.employmentType)
+    .map((salary) => {
+      const code = salary.employmentType?.trim().toLowerCase();
+      const employmentType = code ? employmentTypesByValue.get(code) ?? "OTHER" : null;
+      return { salary, employmentType };
+    });
+  const employmentTypes = [...new Set(contracts
+    .map(({ employmentType }) => employmentType)
     .filter((employmentType) => employmentType !== null))];
+  const salaries = contracts.flatMap(({ salary, employmentType }) => normalizeSalary(salary, employmentType));
   const experienceLevel = experienceLevels.get(offer.experienceLevel.trim().toLowerCase());
 
   return parseNormalizedOffer({

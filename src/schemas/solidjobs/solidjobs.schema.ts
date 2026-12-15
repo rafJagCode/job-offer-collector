@@ -4,11 +4,11 @@ const httpUrl = z.url({ protocol: /^https?$/ });
 const timestamp = z.iso.datetime({ offset: true });
 
 export const solidJobsSalarySchema = z.strictObject({
-  from: z.number().nullable(),
-  to: z.number().nullable(),
-  currency: z.string(),
-  period: z.string(),
-  employmentType: z.string(),
+  from: z.number().nullish(),
+  to: z.number().nullish(),
+  currency: z.string().nullish(),
+  period: z.string().nullish(),
+  employmentType: z.string().nullish(),
 });
 
 const namedLevelSchema = z.strictObject({
@@ -24,7 +24,7 @@ export const solidJobsOfferSchema = z.strictObject({
   subCategory: z.string(),
   company: z.string(),
   companyLogoUrl: z.json().nullish(),
-  salary: solidJobsSalarySchema,
+  salary: solidJobsSalarySchema.nullish(),
   secondarySalary: solidJobsSalarySchema.nullish(),
   contractTime: z.string(),
   locations: z.array(z.string()),
