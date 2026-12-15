@@ -1,7 +1,7 @@
 import type { JustJoinOffer } from "../../collectors/justjoin/justjoin.collector.types.ts";
-import { SalaryPeriodSchema } from "../../schemas/unified/unified-offer.schema.ts";
 import type {
   EmploymentType,
+  SalaryPeriod,
   UnifiedOffer,
   UnifiedSalary,
 } from "../../schemas/unified/unified-offer.schema.types.ts";
@@ -17,20 +17,38 @@ const employmentTypesByValue = new Map<string, EmploymentType>([
   ["INTERN", "INTERNSHIP"],
 ]);
 
+const salaryPeriodsByUnitText = new Map<string, SalaryPeriod>([
+  ["HOUR", "HOUR"],
+  ["HOURS", "HOUR"],
+  ["HOURLY", "HOUR"],
+  ["DAY", "DAY"],
+  ["DAYS", "DAY"],
+  ["DAILY", "DAY"],
+  ["MONTH", "MONTH"],
+  ["MONTHS", "MONTH"],
+  ["MONTHLY", "MONTH"],
+  ["YEAR", "YEAR"],
+  ["YEARS", "YEAR"],
+  ["YEARLY", "YEAR"],
+]);
+
 function normalizeSalary(
   salary: NonNullable<CleanedJustJoinOffer["baseSalary"]>,
   employmentType: EmploymentType | null,
-): UnifiedSalary {
-  const period = SalaryPeriodSchema.safeParse(salary.value.unitText.toUpperCase());
-  if (!period.success) {
-    throw new Error("Just Join IT schema drift at detail.baseSalary.value.unitText: unsupported salary period.");
+  externalId: string,
+): UnifiedSalary | null {
+  const { unitText } = salary.value;
+  const period = salaryPeriodsByUnitText.get(unitText.toUpperCase());
+  if (period === undefined) {
+    console.warn(`[justjoin] Omitted salary for ${externalId} because unitText ${JSON.stringify(unitText)} is unsupported.`);
+    return null;
   }
 
   return {
     min: salary.value.minValue,
     max: salary.value.maxValue,
     currency: normalizeCurrency(salary.currency),
-    period: period.data,
+    period,
     employmentType,
     taxType: "UNKNOWN",
   };
@@ -43,7 +61,9 @@ export function normalize(offer: JustJoinOffer, options?: NormalizeOptions): Uni
     .map((value) => employmentTypesByValue.get(value.toUpperCase()))
     .filter((employmentType) => employmentType !== undefined))];
   const salaryEmploymentType = employmentTypes.length === 1 ? employmentTypes[0] ?? null : null;
-  const salaries = cleaned.baseSalary === null ? [] : [normalizeSalary(cleaned.baseSalary, salaryEmploymentType)];
+  const salary = cleaned.baseSalary === null
+    ? null
+    : normalizeSalary(cleaned.baseSalary, salaryEmploymentType, cleaned.externalId);
 
   return parseNormalizedOffer({
     externalId: cleaned.externalId,
@@ -58,8 +78,8 @@ export function normalize(offer: JustJoinOffer, options?: NormalizeOptions): Uni
     categories: [],
     experienceLevels: [],
     employmentTypes,
-    salaries,
-    ...calculateMonthlySalary(salaries[0] ?? null),
+    salaries: salary === null ? [] : [salary],
+    ...calculateMonthlySalary(salary),
     skills: [],
     languages: [],
     benefits: [],

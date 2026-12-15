@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { normalize as normalizeJustJoin } from "../src/normalizers/justjoin/justjoin.normalizer.ts";
 import { normalize as normalizeSolidJobs } from "../src/normalizers/solidjobs/solidjobs.normalizer.ts";
 import { normalize as normalizeTheProtocol } from "../src/normalizers/theprotocol/theprotocol.normalizer.ts";
@@ -76,6 +76,47 @@ describe("Just Join IT normalization", () => {
   test("uses empty salaries and null monthly fallbacks when salary is absent", () => {
     const offer = normalizeJustJoin(syntheticJustJoinOffer(), options);
     expect(offer).toMatchObject(noSalary);
+  });
+
+  test("keeps the offer and warns when the salary period is unsupported", () => {
+    const fixture = syntheticJustJoinOffer({
+      baseSalary: { currency: "PLN", value: { minValue: 1_000, maxValue: 2_000, unitText: "WEEK" } },
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    try {
+      const offer = normalizeJustJoin(fixture, options);
+
+      expect(offer).toMatchObject({ externalId: fixture.externalId, ...noSalary });
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        `[justjoin] Omitted salary for ${fixture.externalId} because unitText "WEEK" is unsupported.`,
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test.each([
+    ["HOUR", "HOUR"],
+    ["hours", "HOUR"],
+    ["Hourly", "HOUR"],
+    ["DAY", "DAY"],
+    ["days", "DAY"],
+    ["Daily", "DAY"],
+    ["MONTH", "MONTH"],
+    ["months", "MONTH"],
+    ["MONTHLY", "MONTH"],
+    ["YEAR", "YEAR"],
+    ["years", "YEAR"],
+    ["Yearly", "YEAR"],
+  ])("maps salary unitText %s to %s", (unitText, period) => {
+    const offer = normalizeJustJoin(syntheticJustJoinOffer({
+      baseSalary: { currency: "PLN", value: { minValue: 1_000, maxValue: 2_000, unitText } },
+    }), options);
+
+    expect(offer.salaries).toEqual([
+      { min: 1_000, max: 2_000, currency: "PLN", period, employmentType: null, taxType: "UNKNOWN" },
+    ]);
   });
 
   test.each(["", "not a URL"])("normalizes logo %j to null", (logo) => {
