@@ -19,6 +19,7 @@ import type {
 
 const ORIGIN = "https://theprotocol.it";
 const LISTING_PATH = "/praca";
+const FILTERED_LISTING_PATH = /^\/filtry\/[^/]+(?:\/[^/]+)*$/;
 const DETAIL_PREFIX = "/szczegoly/praca/";
 const DETAIL_PATH = /^\/(?:(?:szczegoly\/)?praca\/)?([^/]+,oferta,([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}))\/?$/i;
 const MIN_REQUEST_DELAY_MS = 1_500;
@@ -57,15 +58,20 @@ function readOfferLink(input: string): TheProtocolOfferLink {
   return offer;
 }
 
-function resolveListingUrl(input: string | undefined): URL {
+export function resolveListingUrl(input?: string): URL {
   const url = URL.parse(input ?? LISTING_PATH, ORIGIN);
-  if (!url || url.origin !== ORIGIN || url.pathname !== LISTING_PATH || url.username || url.password) {
-    throw new Error("Expected a The Protocol /praca listing URL.");
+  if (!url || url.origin !== ORIGIN || url.username || url.password || url.href.includes("#")) {
+    throw new Error("Expected a same-origin The Protocol listing URL without credentials or a fragment.");
+  }
+  const path = url.pathname.replace(/\/$/, "");
+  if (path !== LISTING_PATH && !FILTERED_LISTING_PATH.test(path)) {
+    throw new Error("Expected a The Protocol /praca or /filtry/ listing URL.");
   }
   if (url.searchParams.has("pageNumber")) {
     throw new Error("The Protocol listing URL must leave pagination to the collector.");
   }
-  url.hash = "";
+  url.pathname = path;
+  url.searchParams.sort();
   return url;
 }
 
@@ -135,7 +141,7 @@ export async function openTheProtocolScraper(
   }
 
   return {
-    hasListingFilters: baseListing.searchParams.size > 0,
+    hasListingFilters: baseListing.pathname !== LISTING_PATH || baseListing.searchParams.size > 0,
     async fetchListing(pageNumber) {
       const url = new URL(baseListing);
       if (pageNumber > 1) {
@@ -147,7 +153,8 @@ export async function openTheProtocolScraper(
       // Compare parsed parameters to allow harmless differences in query encoding or ordering.
       loaded.searchParams.sort();
       url.searchParams.sort();
-      if (loaded.origin !== ORIGIN || loaded.pathname !== LISTING_PATH
+      if (loaded.origin !== ORIGIN || loaded.username || loaded.password || loaded.href.includes("#")
+        || loaded.pathname.replace(/\/$/, "") !== url.pathname
         || loaded.searchParams.toString() !== url.searchParams.toString()) {
         throw new Error("The Protocol listing navigation changed the requested scope.");
       }
