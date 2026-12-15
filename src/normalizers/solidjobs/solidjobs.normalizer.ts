@@ -11,6 +11,7 @@ import {
   cleanStringArray,
   htmlToPlainText,
   normalizeBatch,
+  normalizeCurrency,
   parseNormalizedOffer,
   sanitizeCompanyLogoUrl,
   toUtcIso,
@@ -49,7 +50,7 @@ function normalizeSalary(salary: SolidJobsSalaryDto): UnifiedSalary {
   return {
     min: salary.from,
     max: salary.to,
-    currency: salary.currency,
+    currency: normalizeCurrency(salary.currency),
     period: period.data,
     employmentType: employment?.employmentType ?? "OTHER",
     taxType: employment?.taxType ?? "UNKNOWN",

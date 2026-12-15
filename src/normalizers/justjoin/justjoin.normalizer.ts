@@ -6,7 +6,7 @@ import type {
   UnifiedSalary,
 } from "../../schemas/unified/unified-offer.schema.types.ts";
 import type { NormalizeOptions } from "../normalizer.types.ts";
-import { calculateMonthlySalary, normalizeBatch, parseNormalizedOffer, toUtcIso } from "../normalizer.utils.ts";
+import { calculateMonthlySalary, normalizeBatch, normalizeCurrency, parseNormalizedOffer, toUtcIso } from "../normalizer.utils.ts";
 import { clean } from "./justjoin.cleaner.ts";
 import type { CleanedJustJoinOffer } from "./justjoin.cleaner.types.ts";
 
@@ -31,7 +31,7 @@ function normalizeSalary(
   return {
     min: salary.value.minValue,
     max: salary.value.maxValue,
-    currency: salary.currency,
+    currency: normalizeCurrency(salary.currency),
     period: period.data,
     employmentType,
     taxType: "UNKNOWN",

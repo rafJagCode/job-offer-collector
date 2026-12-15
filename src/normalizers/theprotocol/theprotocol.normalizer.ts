@@ -10,7 +10,14 @@ import type {
   WorkMode,
 } from "../../schemas/unified/unified-offer.schema.types.ts";
 import type { NormalizeOptions } from "../normalizer.types.ts";
-import { calculateMonthlySalary, cleanStringArray, normalizeBatch, parseNormalizedOffer, toUtcIso } from "../normalizer.utils.ts";
+import {
+  calculateMonthlySalary,
+  cleanStringArray,
+  normalizeBatch,
+  normalizeCurrency,
+  parseNormalizedOffer,
+  toUtcIso,
+} from "../normalizer.utils.ts";
 import { clean } from "./theprotocol.cleaner.ts";
 import type { CleanedTheProtocolOffer } from "./theprotocol.cleaner.types.ts";
 
@@ -74,7 +81,7 @@ function normalizeSalary(salary: TheProtocolSalary | null, employmentType: Emplo
     max,
     period: normalizeSalaryPeriod(salary),
     employmentType,
-    currency: salary.currencyCode.toLowerCase() === "zł" ? "PLN" : salary.currencyCode.toUpperCase(),
+    currency: normalizeCurrency(salary.currencyCode),
     taxType: kindCode === "net (+ vat)" || kindCode === "net" ? "NET" : kindCode === "gross" ? "GROSS" : "UNKNOWN",
   }];
 }

@@ -116,6 +116,11 @@ export function sanitizeCompanyLogoUrl(value: unknown): string | null {
   return companyLogoUrlSchema.safeParse(url).data ?? null;
 }
 
+export function normalizeCurrency(value: string): string {
+  const currency = value.trim().toUpperCase();
+  return currency === "ZŁ" ? "PLN" : currency;
+}
+
 export function cleanStringArray(values: readonly (string | null | undefined)[]): string[] {
   return [...new Set(values.map((value) => value?.trim() ?? "").filter(Boolean))];
 }
