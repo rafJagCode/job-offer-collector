@@ -28,6 +28,6 @@
 
 ## Verification & honesty
 
-- Automated Vitest tests are deferred until the codebase cleanup and Supabase migration are complete. Until then, verify code changes with `corepack pnpm run typecheck` and `corepack pnpm run lint`.
-- No real network calls in automated tests.
+- Cleanup roadmap Tasks 2–5 are complete. Verify changes with `corepack pnpm run typecheck`, `corepack pnpm run lint`, and `corepack pnpm test`.
+- Vitest tests run entirely offline. Use synthetic fixtures and mock HTTP, Playwright, and Supabase access.
 - Never invent provider fields, endpoint behavior, permissions, or command outputs. Report actual changed files, check results, blockers, and the proposed next step.

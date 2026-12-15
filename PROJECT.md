@@ -38,7 +38,7 @@ Supabase implementation rules:
 - Pass native boolean `true`/`false` for `is_active` (never `0`/`1`).
 - Normalize empty `company_logo_url` strings (`""`) to `null` so downstream validation in `AI Job Matcher` does not reject rows.
 - Upsert records using conflict target `(source, external_id)`.
-- Never delete expired or missing offers; instead, mark offers missing after a complete, unfiltered, uncapped run without errors as `is_active = false` (in bounded batches).
+- Retain expired and missing offers. Mark missing offers as `is_active = false` in bounded batches after all configured URLs or divisions for a source complete without errors or caps. Reconcile against the combined set of discovered IDs. An empty set leaves existing rows active.
 
 ## Normalization rules (aligned with AI Job Matcher)
 
@@ -59,9 +59,10 @@ Supabase implementation rules:
    - Use `required` or `nice_to_have` only where the portal explicitly distinguishes mandatory vs optional skills.
    - Leave `requirement` as `unknown` when the portal only provides skill names or proficiency levels without indicating whether the skill is mandatory.
 
-## Planned cleanup & migration roadmap
+## Cleanup roadmap
 
-1. **Codebase cleanup:** Remove `legacy-offer.repository.ts`, raw table migrations, obsolete dev scripts (`solidjobs-test.ts`, `justjoin-test.ts`, `theprotocol-test.ts`), and all challenge-abort heuristics; ensure `headless: false` is enforced only for `theprotocol`.
-2. **Supabase storage migration:** Implement a Supabase repository using `@supabase/supabase-js` against `public.offers` (with an optional dry-run mode for safe CLI testing) and remove local SQLite storage.
-3. **Normalizer audit & alignment:** Update `solidjobs`, `justjoin`, and `theprotocol` normalizers to strictly follow the `AI Job Matcher` normalization rules above.
-4. **Documentation & tests:** Update `README.md` with final Supabase setup/usage and introduce offline Vitest unit tests for normalizers and storage mapping.
+- **Task 2, complete.** Removed legacy raw storage, obsolete dev scripts, and challenge-abort heuristics. The Protocol runs with `headless: false`.
+- **Task 3, complete.** Replaced local SQLite with direct Supabase persistence and added `--dry-run`.
+- **Task 4, complete.** Aligned all three normalizers with the `AI Job Matcher` rules above.
+- **Task 5, complete.** Added source filters, multiple listing URLs and divisions, and source-level reconciliation.
+- **Task 6, complete.** Updated `README.md` and enabled offline Vitest coverage. Run `corepack pnpm test` with synthetic fixtures and mocked HTTP, Playwright, and Supabase access.
