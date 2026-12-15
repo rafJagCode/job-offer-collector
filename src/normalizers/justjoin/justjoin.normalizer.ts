@@ -12,10 +12,8 @@ import type { CleanedJustJoinOffer } from "./justjoin.cleaner.types.ts";
 
 const employmentTypesByValue = new Map<string, EmploymentType>([
   ["CONTRACTOR", "B2B"],
-  ["FULL_TIME", "EMPLOYMENT"],
-  ["PART_TIME", "EMPLOYMENT"],
-  ["TEMPORARY", "MANDATE"],
-  ["PER_DIEM", "MANDATE"],
+  ["TEMPORARY", "OTHER"],
+  ["PER_DIEM", "OTHER"],
   ["INTERN", "INTERNSHIP"],
 ]);
 
@@ -41,8 +39,9 @@ function normalizeSalary(
 export function normalize(offer: JustJoinOffer, options?: NormalizeOptions): UnifiedOffer {
   const cleaned = clean(offer);
 
-  const employmentTypes = [...new Set(cleaned.employmentTypes.map((value) =>
-    employmentTypesByValue.get(value) ?? "OTHER"))];
+  const employmentTypes = [...new Set(cleaned.employmentTypes
+    .map((value) => employmentTypesByValue.get(value.toUpperCase()))
+    .filter((employmentType) => employmentType !== undefined))];
   const salaryEmploymentType = employmentTypes.length === 1 ? employmentTypes[0] ?? null : null;
   const salaries = cleaned.baseSalary === null ? [] : [normalizeSalary(cleaned.baseSalary, salaryEmploymentType)];
 
